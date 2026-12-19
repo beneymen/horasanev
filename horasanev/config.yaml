@@ -1,0 +1,21 @@
+name: HorasanEv
+version: "1.0.0"
+slug: horasanev
+description: Otomatik, oda tabanlı tablet paneli. Cihazlarını bulur, odalara yerleştirir.
+url: https://github.com/beneymen/horasanev
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+startup: application
+boot: auto
+homeassistant_api: true
+hassio_api: true
+hassio_role: homeassistant
+map:
+  - homeassistant_config:rw
+options:
+  auto_restart: true
+schema:
+  auto_restart: bool

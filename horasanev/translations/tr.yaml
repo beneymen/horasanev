@@ -1,0 +1,4 @@
+configuration:
+  auto_restart:
+    name: Gerekince Home Assistant'ı yeniden başlat
+    description: Panel ilk kez kurulduğunda ya da güncellendiğinde Home Assistant'ı kendiliğinden yeniden başlatır. Kapatırsan yeniden başlatmayı sen yaparsın.

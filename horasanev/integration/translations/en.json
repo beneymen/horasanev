@@ -1,0 +1,52 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HorasanEv",
+        "description": "Add the HorasanEv panel to the sidebar. Your devices, settings and automations are not changed."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HorasanEv is already set up."
+    }
+  },
+  "services": {
+    "notify": {
+      "name": "Show alert on panel",
+      "description": "Show a large alert on HorasanEv screens.",
+      "fields": {
+        "title": {"name": "Title", "description": "Alert title."},
+        "message": {"name": "Message", "description": "Alert text."},
+        "level": {"name": "Level", "description": "info, warning or critical."},
+        "duration": {"name": "Duration", "description": "Seconds before the alert closes. 0 keeps it open."},
+        "entity_id": {"name": "Entity", "description": "Optional entity to open in a window."},
+        "tablet": {"name": "Tablet", "description": "Tablet id or name. Empty means all tablets."},
+        "sound": {"name": "Sound", "description": "Play a sound on the tablet."}
+      }
+    },
+    "navigate": {
+      "name": "Open page on panel",
+      "description": "Open a page on HorasanEv screens.",
+      "fields": {
+        "page": {"name": "Page", "description": "Page id, for example home, security, media or a room id."},
+        "tablet": {"name": "Tablet", "description": "Tablet id or name. Empty means all tablets."}
+      }
+    },
+    "show_camera": {
+      "name": "Show camera on panel",
+      "description": "Open a camera window in the middle of HorasanEv screens.",
+      "fields": {
+        "entity_id": {"name": "Camera", "description": "Camera entity."},
+        "duration": {"name": "Duration", "description": "Seconds before the window closes."},
+        "tablet": {"name": "Tablet", "description": "Tablet id or name. Empty means all tablets."}
+      }
+    },
+    "wake": {
+      "name": "Wake panel screens",
+      "description": "Close the screensaver on HorasanEv screens.",
+      "fields": {
+        "tablet": {"name": "Tablet", "description": "Tablet id or name. Empty means all tablets."}
+      }
+    }
+  }
+}

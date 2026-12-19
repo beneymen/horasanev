@@ -1,0 +1,172 @@
+"""Backend tests: setup, storage, tablets, push, rules, timers and services."""
+from datetime import timedelta
+
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+
+DOMAIN = "horasanev"
+
+
+async def _setup(hass: HomeAssistant):
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, data={}, title="HorasanEv")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_setup_registers_panel_and_services(hass: HomeAssistant, hass_ws_client) -> None:
+    entry = await _setup(hass)
+    panels = hass.data["frontend_panels"]
+    assert "horasanev" in panels
+    assert panels["horasanev"].sidebar_title == "HorasanEv"
+    for svc in ("notify", "navigate", "show_camera", "wake"):
+        assert hass.services.has_service(DOMAIN, svc)
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "horasanev" not in hass.data["frontend_panels"]
+
+
+async def test_config_save_backup_and_push(hass: HomeAssistant, hass_ws_client) -> None:
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": "horasanev/get"})
+    res = await client.receive_json()
+    assert res["success"] and res["result"]["config"] == {}
+    assert len(res["result"]["timers"]) == 4
+
+    await client.send_json_auto_id({"type": "horasanev/tablet/register", "info": {"width": 1280, "height": 800}})
+    tablet = (await client.receive_json())["result"]
+    assert tablet["id"] and tablet["name"] == "Tablet 1"
+
+    await client.send_json_auto_id({"type": "horasanev/subscribe", "tablet_id": tablet["id"]})
+    sub = await client.receive_json()
+    assert sub["success"]
+    sub_id = sub["id"]
+
+    await client.send_json_auto_id({"type": "horasanev/save", "config": {"setup_done": True, "rooms": [], "settings": {}}, "origin": "a"})
+    msgs = [await client.receive_json() for _ in range(2)]
+    push = next(m for m in msgs if m.get("type") == "event")
+    assert push["id"] == sub_id and push["event"]["type"] == "config" and push["event"]["origin"] == "a"
+
+    await client.send_json_auto_id({"type": "horasanev/save", "config": {"setup_done": True, "rooms": [{"id": "r1"}], "settings": {}}})
+    msgs = [await client.receive_json() for _ in range(2)]
+    await client.send_json_auto_id({"type": "horasanev/backups"})
+    backups = (await client.receive_json())["result"]
+    assert len(backups) == 1
+
+    await client.send_json_auto_id({"type": "horasanev/restore", "backup_id": backups[0]["id"]})
+    msgs = [await client.receive_json() for _ in range(2)]
+    assert any(m.get("success") for m in msgs)
+    await client.send_json_auto_id({"type": "horasanev/get"})
+    assert (await client.receive_json())["result"]["config"]["rooms"] == []
+
+    # tablet settings + targeted push by tablet name
+    await client.send_json_auto_id({"type": "horasanev/tablet/save", "tablet_id": tablet["id"], "data": {"name": "Mutfak", "bogus": 1}})
+    msgs = [await client.receive_json() for _ in range(2)]
+    saved = next(m for m in msgs if m.get("type") == "result")["result"]
+    assert saved["name"] == "Mutfak" and "bogus" not in saved
+
+    await hass.services.async_call(DOMAIN, "notify", {"title": "Merhaba", "tablet": "mutfak"}, blocking=True)
+    ev = await client.receive_json()
+    assert ev["event"]["type"] == "alert" and ev["event"]["title"] == "Merhaba"
+
+    await hass.services.async_call(DOMAIN, "navigate", {"page": "security", "tablet": "Salon"}, blocking=True)
+    await client.send_json_auto_id({"type": "horasanev/broadcast", "payload": {"type": "message", "text": "Yemek"}})
+    msgs = [await client.receive_json() for _ in range(2)]
+    types = [m.get("event", {}).get("type") for m in msgs]
+    assert "message" in types and "navigate" not in types
+
+    await client.send_json_auto_id({"type": "horasanev/broadcast", "payload": {"type": "evil"}})
+    assert not (await client.receive_json())["success"]
+
+
+async def test_rule_fires_after_duration(hass: HomeAssistant, hass_ws_client) -> None:
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "horasanev/subscribe"})
+    await client.receive_json()
+
+    hass.states.async_set("sensor.washer_power", "300")
+    rule = {
+        "id": "w1", "name": "Çamaşır", "enabled": True,
+        "trigger": {"entity_id": "sensor.washer_power", "below": 5, "for": 120},
+        "action": {"type": "alert", "title": "Çamaşır bitti"}, "targets": [],
+    }
+    await client.send_json_auto_id({"type": "horasanev/save", "config": {"automations": [rule], "settings": {}}})
+    [await client.receive_json() for _ in range(2)]
+
+    fired = []
+    hass.bus.async_listen("horasanev_rule_fired", lambda e: fired.append(e))
+
+    hass.states.async_set("sensor.washer_power", "2")
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=60))
+    await hass.async_block_till_done()
+    assert not fired
+    # back above threshold cancels, then below again and wait the full duration
+    hass.states.async_set("sensor.washer_power", "200")
+    hass.states.async_set("sensor.washer_power", "1")
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=130))
+    await hass.async_block_till_done()
+    assert len(fired) == 1
+    ev = await client.receive_json()
+    assert ev["event"]["type"] == "rule" and ev["event"]["action"]["title"] == "Çamaşır bitti"
+
+    # same state again: no second edge
+    hass.states.async_set("sensor.washer_power", "0.5")
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=300))
+    await hass.async_block_till_done()
+    assert len(fired) == 1
+
+
+async def test_kitchen_timer(hass: HomeAssistant, hass_ws_client) -> None:
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    done = []
+    hass.bus.async_listen("horasanev_timer_finished", lambda e: done.append(e.data))
+
+    await client.send_json_auto_id({"type": "horasanev/timer", "timer_id": "t1", "action": "start", "duration": 90, "name": "Makarna"})
+    t = (await client.receive_json())["result"]
+    assert t["state"] == "active" and t["name"] == "Makarna"
+
+    await client.send_json_auto_id({"type": "horasanev/timer", "timer_id": "t1", "action": "pause"})
+    assert (await client.receive_json())["result"]["state"] == "paused"
+    await client.send_json_auto_id({"type": "horasanev/timer", "timer_id": "t1", "action": "resume"})
+    assert (await client.receive_json())["result"]["state"] == "active"
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=95))
+    await hass.async_block_till_done()
+    assert done and done[0]["name"] == "Makarna"
+
+    await client.send_json_auto_id({"type": "horasanev/timer", "timer_id": "t2", "action": "start", "duration": 0})
+    assert not (await client.receive_json())["success"]
+    await client.send_json_auto_id({"type": "horasanev/timer", "timer_id": "nope", "action": "cancel"})
+    assert not (await client.receive_json())["success"]
+
+
+async def test_admin_only_edit(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "horasanev/save", "config": {"settings": {"admin_only_edit": True}}})
+    await client.receive_json()
+    hass_admin_user.groups = []
+    await client.send_json_auto_id({"type": "horasanev/save", "config": {"settings": {}}})
+    res = await client.receive_json()
+    assert not res["success"] and res["error"]["code"] == "unauthorized"
+
+
+async def test_config_flow_single_instance(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert result["type"] == "form"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == "create_entry"
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert result["type"] == "abort"

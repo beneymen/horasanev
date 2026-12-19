@@ -1,0 +1,66 @@
+notify:
+  fields:
+    title:
+      required: true
+      example: "Garaj kapısı açık"
+      selector:
+        text:
+    message:
+      example: "Garaj kapısı 10 dakikadır açık."
+      selector:
+        text:
+          multiline: true
+    level:
+      default: info
+      selector:
+        select:
+          options: [info, warning, critical]
+    duration:
+      default: 30
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+    entity_id:
+      selector:
+        entity:
+    tablet:
+      selector:
+        text:
+    sound:
+      default: true
+      selector:
+        boolean:
+navigate:
+  fields:
+    page:
+      required: true
+      example: security
+      selector:
+        text:
+    tablet:
+      selector:
+        text:
+show_camera:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: camera
+    duration:
+      default: 60
+      selector:
+        number:
+          min: 5
+          max: 600
+          unit_of_measurement: s
+    tablet:
+      selector:
+        text:
+wake:
+  fields:
+    tablet:
+      selector:
+        text:

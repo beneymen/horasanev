@@ -1,0 +1,52 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HorasanEv",
+        "description": "HorasanEv panelini kenar çubuğuna ekle. Cihazların, ayarların ve otomasyonların değişmez."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HorasanEv zaten kurulu."
+    }
+  },
+  "services": {
+    "notify": {
+      "name": "Panelde uyarı göster",
+      "description": "HorasanEv ekranlarında büyük bir uyarı açar.",
+      "fields": {
+        "title": {"name": "Başlık", "description": "Uyarı başlığı."},
+        "message": {"name": "Mesaj", "description": "Uyarı metni."},
+        "level": {"name": "Seviye", "description": "info, warning ya da critical."},
+        "duration": {"name": "Süre", "description": "Uyarının kapanacağı saniye. 0 açık tutar."},
+        "entity_id": {"name": "Cihaz", "description": "Pencerede açılacak cihaz (isteğe bağlı)."},
+        "tablet": {"name": "Tablet", "description": "Tablet kimliği ya da adı. Boşsa bütün tabletler."},
+        "sound": {"name": "Ses", "description": "Tablette ses çal."}
+      }
+    },
+    "navigate": {
+      "name": "Panelde sayfa aç",
+      "description": "HorasanEv ekranlarında bir sayfa açar.",
+      "fields": {
+        "page": {"name": "Sayfa", "description": "Sayfa kimliği: home, security, media ya da oda kimliği."},
+        "tablet": {"name": "Tablet", "description": "Tablet kimliği ya da adı. Boşsa bütün tabletler."}
+      }
+    },
+    "show_camera": {
+      "name": "Panelde kamera göster",
+      "description": "HorasanEv ekranlarının ortasında kamera penceresi açar.",
+      "fields": {
+        "entity_id": {"name": "Kamera", "description": "Kamera varlığı."},
+        "duration": {"name": "Süre", "description": "Pencerenin kapanacağı saniye."},
+        "tablet": {"name": "Tablet", "description": "Tablet kimliği ya da adı. Boşsa bütün tabletler."}
+      }
+    },
+    "wake": {
+      "name": "Panel ekranlarını uyandır",
+      "description": "HorasanEv ekranlarında ekran koruyucuyu kapatır.",
+      "fields": {
+        "tablet": {"name": "Tablet", "description": "Tablet kimliği ya da adı. Boşsa bütün tabletler."}
+      }
+    }
+  }
+}

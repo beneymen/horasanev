@@ -1,0 +1,4 @@
+configuration:
+  auto_restart:
+    name: Restart Home Assistant when needed
+    description: Restarts Home Assistant by itself when the panel is installed for the first time or updated. If you turn this off, restart it yourself.

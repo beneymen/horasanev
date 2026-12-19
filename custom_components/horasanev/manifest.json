@@ -1,0 +1,24 @@
+{
+  "domain": "horasanev",
+  "name": "HorasanEv",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "frontend",
+    "panel_custom",
+    "websocket_api"
+  ],
+  "after_dependencies": [
+    "recorder",
+    "tts",
+    "media_player"
+  ],
+  "documentation": "https://github.com/beneymen/horasanev",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/beneymen/horasanev/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

@@ -19,9 +19,9 @@ import { floorplanView } from "./floorplan.js";
 import {
   settingsView, wizardView, roomDialog, addEntityDialog, cardDialog, pageDialog, ruleDialog, announceDialog, tabletForm,
 } from "./settings.js";
-import { TalkSession, talkButton, talkOverlay, playClip } from "./talk.js";
+import { TalkSession, talkButton, talkOverlay, playClip, playPending, unlockAudio } from "./talk.js";
 
-const VERSION = "1.2.1";
+const VERSION = "1.3.0";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -85,7 +85,11 @@ class HorasanEvPanel extends LitElement {
     this._tick = setInterval(() => this._onTick(), 1000);
     this._activity = () => this._onActivity();
     ["pointerdown", "keydown", "wheel"].forEach((ev) => window.addEventListener(ev, this._activity, { passive: true }));
-    this._vis = () => document.visibilityState === "visible" && this._requestWakeLock();
+    this._vis = () => {
+      if (document.visibilityState !== "visible") return;
+      this._requestWakeLock();
+      setTimeout(() => playPending(this), 300);
+    };
     document.addEventListener("visibilitychange", this._vis);
   }
 
@@ -298,7 +302,10 @@ class HorasanEvPanel extends LitElement {
 
   _onActivity() {
     this._lastActivity = Date.now();
-    if (this._audioPrimed !== true) this._primeAudio();
+    // iOS suspends audio again after the app was in the background, so unlock on every touch.
+    unlockAudio(this);
+    this._audioPrimed = true;
+    if (this._pendingClip) playPending(this);
   }
 
   wake() {

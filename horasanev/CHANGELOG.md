@@ -1,5 +1,11 @@
 # Değişiklikler
 
+## 1.3.0
+
+- Panel açıkken sesli mesaj bazen çalmıyor, yalnız bildirim geliyordu. Düzeldi: ses her dokunuşta açılır, engellenirse Web Audio ile çalınır.
+- Kaçan sesli mesaj, uygulama öne gelince kendiliğinden çalar (5 dakika içinde).
+- Android telefonlarda sesli mesaj uygulama kapalıyken de kendiliğinden çalar (telsiz gibi).
+
 ## 1.2.1
 
 - Telefon adları Türkçe karakterlerle doğru gösterilir.

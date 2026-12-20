@@ -262,3 +262,43 @@ async def test_push_to_talk_phone_notification(hass, hass_ws_client) -> None:
     url = data["data"]["attachment"]["url"]
     assert url.startswith("https://example.test/api/horasanev/talk/")
     assert data["data"]["clickAction"] == url
+
+
+async def test_push_to_talk_android_autoplay(hass, hass_ws_client) -> None:
+    """Android phones also get a command that opens the clip in the default player."""
+    import base64
+
+    from homeassistant.setup import async_setup_component
+    from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+
+    await async_setup_component(hass, "http", {})
+    await hass.config.async_update(external_url="https://example.test")
+    android = async_mock_service(hass, "notify", "mobile_app_tablet")
+    ios = async_mock_service(hass, "notify", "mobile_app_iphone")
+    MockConfigEntry(domain="mobile_app", data={"device_name": "Tablet", "os_name": "Android"}).add_to_hass(hass)
+    MockConfigEntry(domain="mobile_app", data={"device_name": "iPhone", "os_name": "iOS"}).add_to_hass(hass)
+    entry = MockConfigEntry(domain="horasanev", title="HorasanEv")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    ws = await hass_ws_client(hass)
+    await ws.send_json(
+        {
+            "id": 1,
+            "type": "horasanev/talk",
+            "audio": base64.b64encode(bytes(range(256)) * 4).decode(),
+            "mime": "audio/mpeg",
+            "speakers": False,
+            "phones": ["mobile_app_tablet", "mobile_app_iphone"],
+            "duration": 2,
+        }
+    )
+    result = await ws.receive_json()
+    assert result["success"], result
+    assert len(ios) == 1
+    assert len(android) == 2
+    command = android[1].data
+    assert command["message"] == "command_activity"
+    assert command["data"]["intent_uri"] == android[0].data["data"]["clickAction"]
+    assert command["data"]["intent_type"] == "audio/mpeg"

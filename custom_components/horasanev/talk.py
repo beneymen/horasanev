@@ -186,6 +186,18 @@ def clip_phone_url(hass: HomeAssistant, clip_id: str) -> str | None:
     return f"{base}{clip_path(clip_id)}"
 
 
+def android_services(hass: HomeAssistant) -> set[str]:
+    """Notify services of Companion apps that registered as Android."""
+    from homeassistant.util import slugify  # noqa: PLC0415
+
+    found: set[str] = set()
+    for entry in hass.config_entries.async_entries("mobile_app"):
+        data = entry.data or {}
+        if str(data.get("os_name", "")).lower() == "android" and data.get("device_name"):
+            found.add(f"mobile_app_{slugify(data['device_name'])}")
+    return found
+
+
 def phone_services(hass: HomeAssistant, wanted: list[str]) -> list[str]:
     """Keep only Companion app notify services that exist."""
     have = hass.services.async_services().get("notify", {})
@@ -205,6 +217,7 @@ async def async_notify_phones(
     notification is long-pressed; Android opens the clip when it is tapped.
     """
     failed: list[str] = []
+    android = android_services(hass) if clip_url else set()
     for service in phone_services(hass, services):
         data: dict[str, Any] = {
             "push": {"sound": "default", "interruption-level": "time-sensitive"},
@@ -225,6 +238,28 @@ async def async_notify_phones(
         except Exception as exc:  # noqa: BLE001 - one phone must not stop the others
             _LOGGER.warning("Intercom notification to %s failed: %s", service, exc)
             failed.append(service)
+            continue
+        if service in android:
+            # Android can play the clip by itself, like a walkie-talkie: open it in the
+            # default player even when the app is closed (needs "display over other apps").
+            try:
+                await hass.services.async_call(
+                    "notify",
+                    service,
+                    {
+                        "message": "command_activity",
+                        "data": {
+                            "intent_action": "android.intent.action.VIEW",
+                            "intent_uri": clip_url,
+                            "intent_type": "audio/mpeg",
+                            "ttl": 0,
+                            "priority": "high",
+                        },
+                    },
+                    blocking=True,
+                )
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.warning("Intercom auto-play on %s failed: %s", service, exc)
     return failed
 
 

@@ -190,13 +190,83 @@ export function talkOverlay(app) {
   </div>`;
 }
 
-// Play an incoming clip. Browsers may block sound until the screen was touched once,
-// so the alert keeps a replay button.
-export function playClip(app, m) {
+// Short silent WAV used to unlock the shared audio element during a touch.
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+
+// Mobile webviews (Home Assistant app on iOS) refuse audio that does not start in a
+// touch handler. Call this from every touch: it unlocks one shared <audio> element and
+// resumes the Web Audio context, which later clips reuse without a touch.
+export function unlockAudio(app) {
+  try {
+    const ctx = app._ctx || (app._ctx = new (window.AudioContext || window.webkitAudioContext)());
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+  } catch (e) {
+    /* no Web Audio */
+  }
+  if (!app._talkAudio) {
+    app._talkAudio = new Audio();
+    app._talkAudio.setAttribute("playsinline", "");
+  }
+  const a = app._talkAudio;
+  if (!a._unlocked && (a.paused || !a.src)) {
+    a.src = SILENT;
+    a.play().then(() => { a._unlocked = true; }, () => {});
+  }
+}
+
+async function playWithContext(app, url) {
+  const ctx = app._ctx;
+  if (!ctx) return false;
+  if (ctx.state !== "running") {
+    try { await ctx.resume(); } catch (e) { return false; }
+    if (ctx.state !== "running") return false;
+  }
+  const buf = await (await fetch(url)).arrayBuffer();
+  const audio = await new Promise((ok, bad) => ctx.decodeAudioData(buf, ok, bad));
+  const src = ctx.createBufferSource();
+  src.buffer = audio;
+  src.connect(ctx.destination);
+  src.start();
+  app._talkSource = src;
+  return true;
+}
+
+// Play an incoming clip: the unlocked element first, Web Audio second. If both are
+// refused (screen never touched, app in background) the clip waits and plays as soon
+// as the page is visible again, like a walkie-talkie catching up.
+export async function playClip(app, m) {
   const url = new URL(m.url, location.origin).toString();
-  const audio = new Audio(url);
-  audio.volume = 1;
-  app._talkAudio && app._talkAudio.pause();
-  app._talkAudio = audio;
-  return audio.play().then(() => true, () => false);
+  try { app._talkSource && app._talkSource.stop(); } catch (e) { /* already ended */ }
+  if (!app._talkAudio) app._talkAudio = new Audio();
+  const a = app._talkAudio;
+  a.pause();
+  a.src = url;
+  a.volume = 1;
+  try {
+    await a.play();
+    app._pendingClip = null;
+    return true;
+  } catch (e) {
+    /* refused: try Web Audio */
+  }
+  try {
+    if (await playWithContext(app, url)) {
+      app._pendingClip = null;
+      return true;
+    }
+  } catch (e) {
+    /* refused or undecodable */
+  }
+  app._pendingClip = { m, until: Date.now() + 5 * 60 * 1000 };
+  return false;
+}
+
+// Called when the page becomes visible or is touched: play a clip that was missed.
+export function playPending(app) {
+  const p = app._pendingClip;
+  if (!p) return;
+  if (Date.now() > p.until) { app._pendingClip = null; return; }
+  if (document.visibilityState !== "visible") return;
+  app._pendingClip = null;
+  playClip(app, p.m);
 }

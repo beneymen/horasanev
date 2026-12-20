@@ -86,6 +86,7 @@ export function defaultConfig() {
       talk_enabled: true,
       talk_speakers: true,
       talk_players: [],
+      announce_phones: [],
       weather_entity: null,
       performance_mode: false,
       return_home_after: 0,

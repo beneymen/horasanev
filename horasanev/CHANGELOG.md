@@ -1,5 +1,11 @@
 # Değişiklikler
 
+## 1.2.0
+
+- Duyurularda ve bas konuşta telefonlar (Home Assistant uygulaması) seçilebilir.
+- Telefonlara uygulama kapalıyken de bildirim gider. iPhone'da bildirime basılı tutunca sesli mesaj çalar.
+- Sesli mesajlar 30 dakika saklanır.
+
 ## 1.1.1
 
 - Sessiz ya da çok kısa ses kaydı MP3'e çevrilemeyince düz çevirme denenir.

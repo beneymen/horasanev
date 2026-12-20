@@ -357,6 +357,7 @@ def ws_broadcast(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Required("mime"): str,
         vol.Optional("targets"): [str],
         vol.Optional("speakers", default=True): bool,
+        vol.Optional("phones"): [str],
         vol.Optional("from_tablet"): vol.Any(str, None),
         vol.Optional("tablet_id"): vol.Any(str, None),
         vol.Optional("duration"): vol.Coerce(float),
@@ -392,9 +393,30 @@ async def ws_talk(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     failed: list[str] = []
     if msg["speakers"] and players:
         failed = await talk.async_play_on_speakers(hass, players, clip_id, mime)
+    phones = msg.get("phones")
+    if phones is None:
+        phones = list(settings.get("talk_phones") or settings.get("announce_phones") or [])
+    sent_phones = talk.phone_services(hass, phones)
+    if sent_phones:
+        sender = msg.get("from_tablet") or connection.user.name
+        seconds = msg.get("duration")
+        failed += await talk.async_notify_phones(
+            hass,
+            sent_phones,
+            f"Sesli mesaj · {sender}",
+            f"{round(seconds)} sn sesli mesaj. Dinlemek için bildirime basılı tut." if seconds else "Dinlemek için bildirime basılı tut.",
+            talk.clip_phone_url(hass, clip_id),
+        )
     connection.send_result(
         msg["id"],
-        {"ok": True, "clip_id": clip_id, "mime": mime, "speakers": [p for p in players if p not in failed] if msg["speakers"] else [], "failed": failed},
+        {
+            "ok": True,
+            "clip_id": clip_id,
+            "mime": mime,
+            "speakers": [p for p in players if p not in failed] if msg["speakers"] else [],
+            "phones": [p for p in sent_phones if p not in failed],
+            "failed": failed,
+        },
     )
 
 

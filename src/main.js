@@ -21,7 +21,7 @@ import {
 } from "./settings.js";
 import { TalkSession, talkButton, talkOverlay, playClip } from "./talk.js";
 
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -506,9 +506,25 @@ class HorasanEvPanel extends LitElement {
     this.toast(`${s.name} çalıyor`);
   }
 
-  announce(text, speak, screens, targets) {
+  phoneServices() {
+    const notify = (this._hass && this._hass.services.notify) || {};
+    return Object.keys(notify).filter((k) => k.startsWith("mobile_app_")).sort().map((k) => ({ id: k, name: this._phoneName(k) }));
+  }
+
+  _phoneName(service) {
+    const slug = service.replace(/^mobile_app_/, "");
+    const dev = Object.values(this._hass.devices || {}).find((d) => (d.name_by_user || d.name || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") === slug);
+    return dev ? dev.name_by_user || dev.name : slug.replace(/_/g, " ");
+  }
+
+  notifyPhones(phones, title, message) {
+    (phones || []).forEach((p) => callService(this._hass, "notify", p, { title, message, data: { push: { sound: "default", "interruption-level": "time-sensitive" }, channel: "HorasanEv interkom", importance: "high", priority: "high", ttl: 0 } }));
+  }
+
+  announce(text, speak, screens, targets, phones) {
     if (!text) return;
     const s = this.config.settings;
+    if (phones && phones.length) this.notifyPhones(phones, `Duyuru${this.tablet ? ` · ${this.tablet.name}` : ""}`, text);
     if (speak) {
       if (!s.tts_entity || !(s.announce_players || []).length) this.toast("Sesli duyuru için TTS ve hoparlör seç");
       else callService(this._hass, "tts", "speak", { media_player_entity_id: s.announce_players, message: text, cache: true }, { entity_id: s.tts_entity });

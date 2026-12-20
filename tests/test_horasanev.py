@@ -223,3 +223,42 @@ async def test_push_to_talk_clip(hass, hass_ws_client, hass_client_no_auth) -> N
     await sender.send_json({"id": 4, "type": "horasanev/talk", "audio": "QUJD", "mime": "video/x-evil"})
     assert not (await sender.receive_json())["success"]
     assert clip_id
+
+
+async def test_push_to_talk_phone_notification(hass, hass_ws_client) -> None:
+    """Chosen Companion app phones get a notification carrying the clip."""
+    import base64
+
+    from homeassistant.setup import async_setup_component
+    from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+
+    await async_setup_component(hass, "http", {})
+    await hass.config.async_update(external_url="https://example.test")
+    calls = async_mock_service(hass, "notify", "mobile_app_phone")
+    entry = MockConfigEntry(domain="horasanev", title="HorasanEv")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    ws = await hass_ws_client(hass)
+    await ws.send_json(
+        {
+            "id": 1,
+            "type": "horasanev/talk",
+            "audio": base64.b64encode(bytes(range(256)) * 4).decode(),
+            "mime": "audio/mpeg",
+            "speakers": False,
+            "phones": ["mobile_app_phone", "mobile_app_missing", "persistent_notification"],
+            "from_tablet": "Salon",
+            "duration": 3,
+        }
+    )
+    result = await ws.receive_json()
+    assert result["success"], result
+    assert result["result"]["phones"] == ["mobile_app_phone"]
+    assert len(calls) == 1
+    data = calls[0].data
+    assert data["title"] == "Sesli mesaj · Salon"
+    url = data["data"]["attachment"]["url"]
+    assert url.startswith("https://example.test/api/horasanev/talk/")
+    assert data["data"]["clickAction"] == url

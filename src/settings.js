@@ -110,8 +110,9 @@ function section(app, sec) {
         <h3 style="margin:18px 0 6px">Bas konuş (diyafon)</h3>
         <label class="row" style="margin:6px 0"><input type="checkbox" .checked=${s.talk_enabled !== false} @change=${(e) => set({ talk_enabled: e.target.checked })} />Üst çubukta bas konuş düğmesi</label>
         <label class="row" style="margin:6px 0"><input type="checkbox" .checked=${s.talk_speakers !== false} @change=${(e) => set({ talk_speakers: e.target.checked })} />Sesli mesajı hoparlörlerden de çal</label>
+        ${phoneChips(app, "Duyuru ve bas konuş telefonları", s.announce_phones || [], (v) => set({ announce_phones: v }))}
         ${field("Bas konuş hoparlörleri (boş: duyuru hoparlörleri)", app.multiPicker(s.talk_players || [], (v) => set({ talk_players: v }), ["media_player"]))}
-        <p class="muted" style="font-size:13px">Mikrofon düğmesini basılı tut, konuş, bırak: ses bütün tabletlerde ve seçili hoparlörlerde çalar. Gelen mesajda "Bas cevapla" ile yalnız gönderene cevap verilir. Mikrofon tarayıcı kuralı gereği yalnız HTTPS adresinden (Nabu Casa ya da SSL) çalışır.</p>
+        <p class="muted" style="font-size:13px">Mikrofon düğmesini basılı tut, konuş, bırak: ses bütün tabletlerde ve seçili hoparlörlerde çalar. Gelen mesajda "Bas cevapla" ile yalnız gönderene cevap verilir. Mikrofon tarayıcı kuralı gereği yalnız HTTPS adresinden (Nabu Casa ya da SSL) çalışır. Seçili telefonlara uygulama kapalıyken de bildirim gider: iPhone'da bildirime basılı tutunca ses çalar, Android'de bildirime dokununca açılır.</p>
         <button class="btn primary" @click=${() => app.openDialog({ type: "announce" })}><ha-icon icon="mdi:bullhorn"></ha-icon>Duyuru yap</button>
         <p class="muted" style="font-size:13px">Duyuru, seçtiğin hoparlörlerde okunur ve istersen bütün tabletlerde yazı olarak çıkar. Tablete mesaj (interkom) göndermek için de bu pencereyi kullan.</p>`;
     case "media": {
@@ -412,18 +413,28 @@ export function pageDialog(app, d) {
       <button class="btn primary" @click=${() => app.closeDialog()}>Tamam</button></div>`;
 }
 
+function phoneChips(app, label, selected, onChange) {
+  const phones = app.phoneServices();
+  const sel = new Set(selected || []);
+  return html`<div class="field"><label>${label}</label>${phones.length
+    ? html`<div class="row wrap">${phones.map((p) => html`<label class="chip"><input type="checkbox" .checked=${sel.has(p.id)} @change=${(e) => { e.target.checked ? sel.add(p.id) : sel.delete(p.id); onChange([...sel]); }} /><ha-icon icon="mdi:cellphone"></ha-icon>${p.name}</label>`)}</div>`
+    : html`<small class="muted">Home Assistant uygulaması kurulu telefon bulunamadı.</small>`}</div>`;
+}
+
 export function announceDialog(app, d) {
   d.text = d.text || "";
   const s = app.config.settings;
+  if (!d.phones) d.phones = [...(s.announce_phones || [])];
   return html`<h2>Duyuru ve interkom</h2>
     <div class="field"><label>Mesaj</label><textarea rows="3" .value=${d.text} @input=${(e) => (d.text = e.target.value)} placeholder="Yemek hazır!"></textarea></div>
     <div class="row wrap" style="margin-bottom:6px">${["Yemek hazır!", "Kapıya bakar mısın?", "Işıkları kapatın, uyku vakti.", "Çıkıyoruz, hazırlanın."].map((t) => html`<button class="chip" @click=${() => { d.text = t; app.requestUpdate(); }}>${t}</button>`)}</div>
     <label class="row" style="margin:8px 0"><input type="checkbox" .checked=${d.speak !== false} @change=${(e) => (d.speak = e.target.checked)} />Hoparlörlerden oku ${s.tts_entity ? "" : html`<small class="bad">(TTS seçilmedi)</small>`}</label>
     <label class="row" style="margin:8px 0"><input type="checkbox" .checked=${d.screens !== false} @change=${(e) => (d.screens = e.target.checked)} />Tabletlerde göster</label>
     <div class="field"><label>Hangi tabletler (boş: hepsi)</label><div class="row wrap">${Object.values(app.tablets).filter((t) => t.id !== app.tabletId).map((tb) => html`<label class="chip"><input type="checkbox" @change=${(e) => { const s2 = new Set(d.targets || []); e.target.checked ? s2.add(tb.id) : s2.delete(tb.id); d.targets = [...s2]; }} />${tb.name}</label>`)}</div></div>
-    <div class="field"><label>Ya da sesle söyle</label>${talkButton(app, { targets: () => d.targets || [], big: true, label: "Basılı tut, konuş" })}</div>
+    ${phoneChips(app, "Telefonlara bildirim gönder", d.phones, (v) => { d.phones = v; app.requestUpdate(); })}
+    <div class="field"><label>Ya da sesle söyle</label>${talkButton(app, { targets: () => d.targets || [], phones: () => d.phones, big: true, label: "Basılı tut, konuş" })}</div>
     <div class="row" style="justify-content:flex-end"><button class="btn" @click=${() => app.closeDialog()}>Vazgeç</button>
-      <button class="btn primary" @click=${() => { app.announce(d.text, d.speak !== false, d.screens !== false, d.targets || []); app.closeDialog(); }}><ha-icon icon="mdi:send"></ha-icon>Gönder</button></div>`;
+      <button class="btn primary" @click=${() => { app.announce(d.text, d.speak !== false, d.screens !== false, d.targets || [], d.phones); app.closeDialog(); }}><ha-icon icon="mdi:send"></ha-icon>Gönder</button></div>`;
 }
 
 // ------------------------------------------------------------------ wizard

@@ -26,7 +26,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 _LOGGER = logging.getLogger(__name__)
 
 CLIP_URL = "/api/horasanev/talk/{clip_id}"
-CLIP_TTL = 300  # seconds a clip stays fetchable
+CLIP_TTL = 1800  # seconds a clip stays fetchable; phones may open the notification later
 MAX_CLIPS = 30
 MAX_BYTES = 2_000_000  # about two minutes of compressed speech; the panel stops at 60 s
 ALLOWED_MIME = ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "audio/wav")
@@ -174,6 +174,57 @@ async def async_play_on_speakers(
         except Exception as exc:  # noqa: BLE001 - one speaker must not stop the others
             _LOGGER.warning("Intercom clip could not play on %s: %s", player, exc)
             failed.append(player)
+    return failed
+
+
+def clip_phone_url(hass: HomeAssistant, clip_id: str) -> str | None:
+    """URL a phone can fetch away from home: external or Nabu Casa address first."""
+    try:
+        base = get_url(hass, prefer_external=True, allow_cloud=True, allow_internal=True)
+    except NoURLAvailableError:
+        return None
+    return f"{base}{clip_path(clip_id)}"
+
+
+def phone_services(hass: HomeAssistant, wanted: list[str]) -> list[str]:
+    """Keep only Companion app notify services that exist."""
+    have = hass.services.async_services().get("notify", {})
+    return [s for s in wanted if s.startswith("mobile_app_") and s in have]
+
+
+async def async_notify_phones(
+    hass: HomeAssistant,
+    services: list[str],
+    title: str,
+    message: str,
+    clip_url: str | None = None,
+) -> list[str]:
+    """Push a notification to Companion app phones. Returns the services that failed.
+
+    The notification arrives with the app closed. iOS plays the attached clip when the
+    notification is long-pressed; Android opens the clip when it is tapped.
+    """
+    failed: list[str] = []
+    for service in phone_services(hass, services):
+        data: dict[str, Any] = {
+            "push": {"sound": "default", "interruption-level": "time-sensitive"},
+            "channel": "HorasanEv interkom",
+            "importance": "high",
+            "priority": "high",
+            "ttl": 0,
+            "tag": "horasanev-talk" if clip_url else "horasanev-announce",
+        }
+        if clip_url:
+            data["attachment"] = {"url": clip_url, "content-type": "mp3", "hide-thumbnail": False}
+            data["url"] = clip_url
+            data["clickAction"] = clip_url
+        try:
+            await hass.services.async_call(
+                "notify", service, {"title": title, "message": message, "data": data}, blocking=True
+            )
+        except Exception as exc:  # noqa: BLE001 - one phone must not stop the others
+            _LOGGER.warning("Intercom notification to %s failed: %s", service, exc)
+            failed.append(service)
     return failed
 
 

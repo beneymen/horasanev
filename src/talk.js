@@ -41,8 +41,9 @@ export class TalkSession {
     return this.started ? Math.min(MAX_SECONDS, (Date.now() - this.started) / 1000) : 0;
   }
 
-  async start(targets) {
+  async start(targets, phones) {
     if (this.state !== "idle") return;
+    this._phones = phones;
     const support = talkSupport();
     if (support === "insecure") return this.app.toast("Mikrofon için panel HTTPS ile açılmalı (Nabu Casa ya da SSL adresi)");
     if (support === "unsupported") return this.app.toast("Bu tarayıcı ses kaydını desteklemiyor");
@@ -101,8 +102,10 @@ export class TalkSession {
         tablet_id: this.app.tabletId || this.app.pageId,
         from_tablet: (this.app.tablet && this.app.tablet.name) || null,
         ...(this._targets ? { targets: this._targets } : {}),
+        ...(Array.isArray(this._phones) ? { phones: this._phones } : {}),
       });
       const parts = ["Sesli mesaj gönderildi"];
+      if (res && res.phones && res.phones.length) parts.push(`${res.phones.length} telefona bildirildi`);
       if (res && res.failed && res.failed.length) parts.push(`${res.failed.length} hoparlörde çalınamadı`);
       this.app.toast(parts.join(" · "));
     } catch (e) {
@@ -150,19 +153,20 @@ export class TalkSession {
 }
 
 // Hold-to-talk button. Pointer events cover mouse, touch and pen; keyboard uses Space/Enter.
-export function talkButton(app, { targets = null, big = false, label = "Bas konuş" } = {}) {
+export function talkButton(app, { targets = null, phones = undefined, big = false, label = "Bas konuş" } = {}) {
+  const ph = () => (typeof phones === "function" ? phones() : phones);
   const t = app.talk;
   const active = t.state === "recording" || t.state === "arming";
   const down = (e) => {
     e.preventDefault();
     if (e.currentTarget.setPointerCapture && e.pointerId !== undefined) e.currentTarget.setPointerCapture(e.pointerId);
-    t.start(typeof targets === "function" ? targets() : targets);
+    t.start(typeof targets === "function" ? targets() : targets, ph());
   };
   const up = () => t.stop(true);
   const key = (e) => {
     if (e.key !== " " && e.key !== "Enter") return;
     e.preventDefault();
-    if (e.type === "keydown" && !e.repeat) t.start(typeof targets === "function" ? targets() : targets);
+    if (e.type === "keydown" && !e.repeat) t.start(typeof targets === "function" ? targets() : targets, ph());
     if (e.type === "keyup") t.stop(true);
   };
   return html`<button class="btn ${big ? "talk-big" : "icon"} talk-btn ${active ? "on" : ""}" title=${label}

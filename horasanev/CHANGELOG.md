@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 1.2.1
+
+- Telefon adları Türkçe karakterlerle doğru gösterilir.
+
 ## 1.2.0
 
 - Duyurularda ve bas konuşta telefonlar (Home Assistant uygulaması) seçilebilir.

@@ -21,7 +21,7 @@ import {
 } from "./settings.js";
 import { TalkSession, talkButton, talkOverlay, playClip } from "./talk.js";
 
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -513,7 +513,9 @@ class HorasanEvPanel extends LitElement {
 
   _phoneName(service) {
     const slug = service.replace(/^mobile_app_/, "");
-    const dev = Object.values(this._hass.devices || {}).find((d) => (d.name_by_user || d.name || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") === slug);
+    const flat = (t) => String(t).toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFKD").replace(/[^a-z0-9]/g, "");
+    const key = flat(slug);
+    const dev = Object.values(this._hass.devices || {}).find((d) => flat(d.name || "") === key || flat(d.name_by_user || "") === key);
     return dev ? dev.name_by_user || dev.name : slug.replace(/_/g, " ");
   }
 

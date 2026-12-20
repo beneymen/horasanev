@@ -19,8 +19,9 @@ import { floorplanView } from "./floorplan.js";
 import {
   settingsView, wizardView, roomDialog, addEntityDialog, cardDialog, pageDialog, ruleDialog, announceDialog, tabletForm,
 } from "./settings.js";
+import { TalkSession, talkButton, talkOverlay, playClip } from "./talk.js";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -57,6 +58,8 @@ class HorasanEvPanel extends LitElement {
     this.editing = false;
     this.locked = false;
     this.cleaningUntil = 0;
+    this.talk = new TalkSession(this);
+    this.pageId = `page-${uid()}`;
     this.tabletId = localStorage.getItem(TABLET_KEY);
     this.tablet = null;
     this._lastActivity = Date.now();
@@ -190,6 +193,9 @@ class HorasanEvPanel extends LitElement {
       case "message":
         this.pushAlert({ title: `Mesaj${m.from_tablet ? ` · ${m.from_tablet}` : m.from_user ? ` · ${m.from_user}` : ""}`, message: m.text, level: "info", icon: "mdi:message-text", duration: 0, sound: "chime" });
         break;
+      case "talk":
+        this._onTalk(m);
+        break;
       case "identify":
         this.identify = true;
         setTimeout(() => (this.identify = false), 6000);
@@ -200,6 +206,17 @@ class HorasanEvPanel extends LitElement {
       default:
         break;
     }
+  }
+
+  _onTalk(m) {
+    if (m.sender && (m.sender === this.tabletId || m.sender === this.pageId)) return;
+    const dnd = this.eff.dnd;
+    if (dnd && dnd.start && dnd.end && inTimeRange(dnd.start, dnd.end)) return;
+    const from = m.from_tablet || m.from_user || "";
+    this.pushAlert({ title: `Sesli mesaj${from ? ` · ${from}` : ""}`, message: m.duration ? `${Math.round(m.duration)} sn` : "", level: "info", icon: "mdi:account-voice", duration: Math.max(20, Math.round((m.duration || 0) + 15)), talk: m });
+    if (this.config.settings.sound === false) return;
+    this._sound("talk_in");
+    setTimeout(() => playClip(this, m).then((ok) => { if (!ok) this.toast("Dinlemek için \"Dinle\"ye dokun"); }), 450);
   }
 
   _ruleAction(a, name) {
@@ -317,7 +334,7 @@ class HorasanEvPanel extends LitElement {
     if (dnd && dnd.start && dnd.end && inTimeRange(dnd.start, dnd.end) && kind !== "alarm") return;
     try {
       const ctx = this._ctx || (this._ctx = new (window.AudioContext || window.webkitAudioContext)());
-      const notes = { doorbell: [[659, 0, 0.35], [523, 0.38, 0.6]], chime: [[880, 0, 0.18], [1175, 0.16, 0.35]], timer: [[988, 0, 0.15], [988, 0.25, 0.15], [988, 0.5, 0.15], [1319, 0.75, 0.4]], alarm: [[880, 0, 0.25], [660, 0.3, 0.25], [880, 0.6, 0.25], [660, 0.9, 0.25], [880, 1.2, 0.25], [660, 1.5, 0.25]] }[kind] || [[880, 0, 0.2]];
+      const notes = { talk_start: [[1047, 0, 0.08]], talk_in: [[784, 0, 0.12], [1047, 0.12, 0.2]], doorbell: [[659, 0, 0.35], [523, 0.38, 0.6]], chime: [[880, 0, 0.18], [1175, 0.16, 0.35]], timer: [[988, 0, 0.15], [988, 0.25, 0.15], [988, 0.5, 0.15], [1319, 0.75, 0.4]], alarm: [[880, 0, 0.25], [660, 0.3, 0.25], [880, 0.6, 0.25], [660, 0.9, 0.25], [880, 1.2, 0.25], [660, 1.5, 0.25]] }[kind] || [[880, 0, 0.2]];
       const t0 = ctx.currentTime + 0.02;
       notes.forEach(([f, start, len]) => {
         const o = ctx.createOscillator();
@@ -855,6 +872,7 @@ class HorasanEvPanel extends LitElement {
       ${this.saver ? this._screensaver() : nothing}
       ${this.locked ? this._lockScreen() : nothing}
       ${this.cleaningUntil ? html`<div class="cleaning" @pointerdown=${(e) => e.stopPropagation()}><ha-icon icon="mdi:spray-bottle"></ha-icon><h2>Temizlik modu</h2><p>Ekranı silebilirsin. Dokunmalar ${Math.ceil((this.cleaningUntil - Date.now()) / 1000)} saniye kilitli.</p></div>` : nothing}
+      ${talkOverlay(this)}
       ${this.identify ? html`<div class="identify"><ha-icon icon="mdi:tablet"></ha-icon><h1>${this.tablet ? this.tablet.name : ""}</h1></div>` : nothing}
       ${this.toastMsg ? html`<div class="toast">${this.toastMsg}</div>` : nothing}
     </div>`;
@@ -901,6 +919,7 @@ class HorasanEvPanel extends LitElement {
       <div class="grow"></div>
       <div class="tb-actions">
         <button class="btn icon" title="Ara / Assist" @click=${() => this.openDialog({ type: "assist", query: "" })}><ha-icon icon="mdi:magnify"></ha-icon></button>
+        ${this.config.settings.talk_enabled !== false ? talkButton(this, { label: "Bas konuş (bütün ekranlar ve hoparlörler)" }) : nothing}
         <button class="btn icon" title="Duyuru" @click=${() => this.openDialog({ type: "announce" })}><ha-icon icon="mdi:bullhorn-outline"></ha-icon></button>
         <button class="btn icon" title="Temizlik modu" @click=${() => (this.cleaningUntil = Date.now() + 30000)}><ha-icon icon="mdi:spray-bottle"></ha-icon></button>
         ${this.config.settings.pin ? html`<button class="btn icon" title="Paneli kilitle" @click=${() => { this.locked = true; this._pinOk = false; }}><ha-icon icon="mdi:lock-outline"></ha-icon></button>` : nothing}
@@ -940,6 +959,7 @@ class HorasanEvPanel extends LitElement {
         <div class="row" style="justify-content:center;margin-top:18px;gap:12px">
           ${a.entity_id ? html`<button class="btn" @click=${() => { this.dismissAlert(a.id); this.openMoreInfo(a.entity_id); }}>Cihazı aç</button>` : nothing}
           ${a.page ? html`<button class="btn" @click=${() => { this.dismissAlert(a.id); this.go(a.page); }}>Sayfaya git</button>` : nothing}
+          ${a.talk ? html`<button class="btn" @click=${() => playClip(this, a.talk)}><ha-icon icon="mdi:play"></ha-icon>Dinle</button>${talkButton(this, { targets: a.talk.sender ? [a.talk.sender] : null, big: true, label: "Bas cevapla" })}` : nothing}
           <button class="btn primary" @click=${() => this.dismissAlert(a.id)}>Tamam</button>
         </div>
       </div></div>`;

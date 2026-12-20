@@ -192,6 +192,14 @@ export const appStyles = css`
   .saver-chips { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; pointer-events: none; }
   .saver-chips .chip { background: rgba(255,255,255,.12); border-color: transparent; color: #fff; }
   .lockscreen { position: fixed; inset: 0; z-index: 45; background: var(--hev-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .talk-btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .talk-btn.on { background: var(--hev-accent); color: #fff; box-shadow: 0 0 0 calc(4px + var(--lvl, 0) * 14px) color-mix(in srgb, var(--hev-accent) 35%, transparent); }
+  .talk-big { display: inline-flex; align-items: center; gap: 10px; padding: 16px 26px; border-radius: 999px; font-size: 17px; font-weight: 600; }
+  .talk-big ha-icon { --mdc-icon-size: 28px; }
+  .talk-overlay { position: fixed; inset: 0; z-index: 60; pointer-events: none; background: rgba(0,0,0,.55); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  .talk-ring { width: 150px; height: 150px; border-radius: 50%; background: var(--hev-accent); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 calc(10px + var(--lvl, 0) * 50px) color-mix(in srgb, var(--hev-accent) 30%, transparent); transition: box-shadow .08s; }
+  .talk-ring ha-icon { --mdc-icon-size: 72px; color: #fff; }
+  .talk-time { font-variant-numeric: tabular-nums; opacity: .8; }
   .cleaning, .identify { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.9); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   .cleaning ha-icon, .identify ha-icon { --mdc-icon-size: 80px; color: var(--hev-accent); }
   .identify h1 { font-size: 64px; margin: 10px; }

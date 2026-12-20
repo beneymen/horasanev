@@ -170,3 +170,56 @@ async def test_config_flow_single_instance(hass: HomeAssistant) -> None:
     assert result["type"] == "create_entry"
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] == "abort"
+
+
+async def test_push_to_talk_clip(hass, hass_ws_client, hass_client_no_auth) -> None:
+    """A talk clip is stored, pushed to the other screens and served without login."""
+    import base64
+
+    from homeassistant.setup import async_setup_component
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain="horasanev", title="HorasanEv")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    listener = await hass_ws_client(hass)
+    await listener.send_json({"id": 1, "type": "horasanev/subscribe", "tablet_id": None})
+    assert (await listener.receive_json())["success"]
+
+    sender = await hass_ws_client(hass)
+    audio = bytes(range(256)) * 4
+    await sender.send_json(
+        {
+            "id": 2,
+            "type": "horasanev/talk",
+            "audio": base64.b64encode(audio).decode(),
+            "mime": "audio/mpeg",
+            "speakers": False,
+            "tablet_id": "abc",
+            "from_tablet": "Mutfak",
+            "duration": 2.5,
+        }
+    )
+    result = await sender.receive_json()
+    assert result["success"], result
+    clip_id = result["result"]["clip_id"]
+
+    event = await listener.receive_json()
+    assert event["event"]["type"] == "talk"
+    assert event["event"]["sender"] == "abc"
+    assert event["event"]["from_tablet"] == "Mutfak"
+
+    client = await hass_client_no_auth()
+    resp = await client.get(event["event"]["url"])
+    assert resp.status == 200
+    assert await resp.read() == audio
+    assert (await client.get("/api/horasanev/talk/" + "0" * 32)).status == 404
+
+    await sender.send_json({"id": 3, "type": "horasanev/talk", "audio": "@@@", "mime": "audio/mpeg"})
+    assert not (await sender.receive_json())["success"]
+    await sender.send_json({"id": 4, "type": "horasanev/talk", "audio": "QUJD", "mime": "video/x-evil"})
+    assert not (await sender.receive_json())["success"]
+    assert clip_id

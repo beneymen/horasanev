@@ -1,4 +1,5 @@
 // Settings, editors, the setup wizard and panel automations.
+import { talkButton } from "./talk.js";
 import { html, nothing } from "lit";
 import { domainOf, entityName, relativeTime, stateObj, uid } from "./ha.js";
 import { THEMES, autoFloorplan, autoLayout, missingEntities, roomIcon } from "./model.js";
@@ -106,6 +107,11 @@ function section(app, sec) {
       return html`
         ${field("Sesli duyuru için TTS", app.entityPicker(s.tts_entity, (v) => set({ tts_entity: v }), ["tts"]))}
         ${field("Duyuru hoparlörleri", app.multiPicker(s.announce_players || [], (v) => set({ announce_players: v }), ["media_player"]))}
+        <h3 style="margin:18px 0 6px">Bas konuş (diyafon)</h3>
+        <label class="row" style="margin:6px 0"><input type="checkbox" .checked=${s.talk_enabled !== false} @change=${(e) => set({ talk_enabled: e.target.checked })} />Üst çubukta bas konuş düğmesi</label>
+        <label class="row" style="margin:6px 0"><input type="checkbox" .checked=${s.talk_speakers !== false} @change=${(e) => set({ talk_speakers: e.target.checked })} />Sesli mesajı hoparlörlerden de çal</label>
+        ${field("Bas konuş hoparlörleri (boş: duyuru hoparlörleri)", app.multiPicker(s.talk_players || [], (v) => set({ talk_players: v }), ["media_player"]))}
+        <p class="muted" style="font-size:13px">Mikrofon düğmesini basılı tut, konuş, bırak: ses bütün tabletlerde ve seçili hoparlörlerde çalar. Gelen mesajda "Bas cevapla" ile yalnız gönderene cevap verilir. Mikrofon tarayıcı kuralı gereği yalnız HTTPS adresinden (Nabu Casa ya da SSL) çalışır.</p>
         <button class="btn primary" @click=${() => app.openDialog({ type: "announce" })}><ha-icon icon="mdi:bullhorn"></ha-icon>Duyuru yap</button>
         <p class="muted" style="font-size:13px">Duyuru, seçtiğin hoparlörlerde okunur ve istersen bütün tabletlerde yazı olarak çıkar. Tablete mesaj (interkom) göndermek için de bu pencereyi kullan.</p>`;
     case "media": {
@@ -415,6 +421,7 @@ export function announceDialog(app, d) {
     <label class="row" style="margin:8px 0"><input type="checkbox" .checked=${d.speak !== false} @change=${(e) => (d.speak = e.target.checked)} />Hoparlörlerden oku ${s.tts_entity ? "" : html`<small class="bad">(TTS seçilmedi)</small>`}</label>
     <label class="row" style="margin:8px 0"><input type="checkbox" .checked=${d.screens !== false} @change=${(e) => (d.screens = e.target.checked)} />Tabletlerde göster</label>
     <div class="field"><label>Hangi tabletler (boş: hepsi)</label><div class="row wrap">${Object.values(app.tablets).filter((t) => t.id !== app.tabletId).map((tb) => html`<label class="chip"><input type="checkbox" @change=${(e) => { const s2 = new Set(d.targets || []); e.target.checked ? s2.add(tb.id) : s2.delete(tb.id); d.targets = [...s2]; }} />${tb.name}</label>`)}</div></div>
+    <div class="field"><label>Ya da sesle söyle</label>${talkButton(app, { targets: () => d.targets || [], big: true, label: "Basılı tut, konuş" })}</div>
     <div class="row" style="justify-content:flex-end"><button class="btn" @click=${() => app.closeDialog()}>Vazgeç</button>
       <button class="btn primary" @click=${() => { app.announce(d.text, d.speak !== false, d.screens !== false, d.targets || []); app.closeDialog(); }}><ha-icon icon="mdi:send"></ha-icon>Gönder</button></div>`;
 }

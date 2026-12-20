@@ -23,6 +23,7 @@ from .const import (
     STATIC_URL,
     VERSION,
 )
+from . import talk
 from .manager import HorasanEvManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +58,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             ws_broadcast,
             ws_subscribe,
             ws_timer,
+            ws_talk,
         ):
             websocket_api.async_register_command(hass, handler)
         hass.data[DATA_WS] = True
@@ -86,6 +88,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         require_admin=False,
         config={"version": VERSION},
     )
+    talk.async_register_view(hass)
     _register_services(hass)
     return True
 
@@ -345,6 +348,54 @@ def ws_broadcast(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     payload["from_user"] = connection.user.name
     manager.push(payload, msg.get("targets") or None)
     connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "horasanev/talk",
+        vol.Required("audio"): str,
+        vol.Required("mime"): str,
+        vol.Optional("targets"): [str],
+        vol.Optional("speakers", default=True): bool,
+        vol.Optional("from_tablet"): vol.Any(str, None),
+        vol.Optional("tablet_id"): vol.Any(str, None),
+        vol.Optional("duration"): vol.Coerce(float),
+    }
+)
+@websocket_api.async_response
+async def ws_talk(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Push-to-talk: store a voice clip, play it on the other screens and the intercom speakers."""
+    manager = _manager(hass)
+    if manager is None:
+        _not_loaded(connection, msg["id"])
+        return
+    try:
+        data, mime = talk.decode_clip(msg["audio"], msg["mime"])
+    except talk.TalkError as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    clip_id, mime = await talk.async_store_clip(hass, data, mime)
+    settings = manager.config.get("settings") or {}
+    players = list(settings.get("talk_players") or settings.get("announce_players") or [])
+    message = talk.summary(
+        clip_id,
+        mime,
+        {
+            "from_user": connection.user.name,
+            "from_tablet": msg.get("from_tablet"),
+            "sender": msg.get("tablet_id"),
+            "duration": msg.get("duration"),
+        },
+    )
+    targets = msg.get("targets") or None
+    manager.push(message, targets)
+    failed: list[str] = []
+    if msg["speakers"] and players:
+        failed = await talk.async_play_on_speakers(hass, players, clip_id, mime)
+    connection.send_result(
+        msg["id"],
+        {"ok": True, "clip_id": clip_id, "mime": mime, "speakers": [p for p in players if p not in failed] if msg["speakers"] else [], "failed": failed},
+    )
 
 
 @websocket_api.websocket_command(

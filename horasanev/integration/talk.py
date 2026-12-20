@@ -81,7 +81,17 @@ def decode_clip(audio_b64: str, mime: str) -> tuple[bytes, str]:
 
 
 async def _to_mp3(hass: HomeAssistant, data: bytes) -> bytes | None:
-    """Convert with Home Assistant's ffmpeg binary. None when ffmpeg is missing or fails."""
+    """Convert with Home Assistant's ffmpeg binary. None when ffmpeg is missing or fails.
+
+    Loudness normalisation fails on silent clips, so a plain conversion is the fallback.
+    """
+    out = await _run_ffmpeg(hass, data, ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"])
+    if out is None:
+        out = await _run_ffmpeg(hass, data, [])
+    return out
+
+
+async def _run_ffmpeg(hass: HomeAssistant, data: bytes, filters: list[str]) -> bytes | None:
     binary = "ffmpeg"
     try:
         from homeassistant.components.ffmpeg import get_ffmpeg_manager  # noqa: PLC0415
@@ -93,7 +103,7 @@ async def _to_mp3(hass: HomeAssistant, data: bytes) -> bytes | None:
         proc = await asyncio.create_subprocess_exec(
             binary, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
             "-ac", "1", "-ar", "44100", "-b:a", "96k",
-            "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+            *filters,
             "-f", "mp3", "pipe:1",
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,

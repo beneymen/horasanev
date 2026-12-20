@@ -21,7 +21,7 @@ import {
 } from "./settings.js";
 import { TalkSession, talkButton, talkOverlay, playClip } from "./talk.js";
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];

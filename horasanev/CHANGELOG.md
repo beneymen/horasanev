@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 1.7.1
+
+- Hava kartındaki ve arka plandaki bulutlar gerçekçi oldu: parçalı havada ayrı beyaz bulutlar, kapalı ve yağmurlu havada gri bulut örtüsü, gece ay ışığında koyu bulutlar.
+- Parçalı bulutlu gecelerde yıldızlar da görünür.
+
 ## 1.7.0
 
 - Pil koruma (tablet ayarları): tabletin takılı olduğu akıllı priz, pil %30'a inince açılır, %80'e çıkınca kapanır. Sınırlar değiştirilebilir.

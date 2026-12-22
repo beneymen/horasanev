@@ -22,7 +22,7 @@ import {
 import { greeting, skyEffects } from "./home.js";
 import { TalkSession, talkButton, talkOverlay, playClip, playPending, unlockAudio } from "./talk.js";
 
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -961,7 +961,7 @@ class HorasanEvPanel extends LitElement {
       return html`<div class="app" style=${this._themeVars()}>${this._screensaver()}${this._alerts()}${talkOverlay(this)}</div>`;
     const wx = perf ? "" : this._weatherClass();
     return html`<div class="app ${night ? "night" : ""} ${wide ? "wide" : "narrow"} ${wx}" style=${this._themeVars()} @hev-action=${this._onAction}>
-      ${wx ? html`<div class="wx-bg ${wx}">${skyEffects(wx)}</div>` : nothing}
+      ${wx ? html`<div class="wx-bg ${wx}">${skyEffects(this, wx)}</div>` : nothing}
       ${this.view.page === "wizard" ? html`<main class="wizard-main">${wizardView(this)}</main>` : html`
         ${wide ? this._rail() : nothing}
         <div class="content">

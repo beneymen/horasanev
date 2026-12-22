@@ -154,13 +154,15 @@ export const appStyles = css`
   .orb.dim { opacity: .25; }
   .orb.sun { background: radial-gradient(circle, #fff6c9 30%, #ffd84d 68%); box-shadow: 0 0 60px 20px rgba(255,216,90,.55), 0 0 140px 60px rgba(255,216,90,.25); animation: sunny 6s ease-in-out infinite; }
   @keyframes sunny { 50% { box-shadow: 0 0 80px 30px rgba(255,216,90,.6), 0 0 170px 80px rgba(255,216,90,.28); } }
+  .orb.sun.dim { filter: blur(12px); animation: none; }
   .orb.moon svg { width: 100%; height: 100%; filter: drop-shadow(0 0 16px rgba(220,230,255,.65)); }
   .orb.moon path { fill: #f3f1e3; } .moon-dark { fill: rgba(255,255,255,.08); }
   .star { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; animation: twinkle 5s ease-in-out infinite; }
   @keyframes twinkle { 0%, 100% { opacity: .85; } 50% { opacity: .15; } }
-  .cloud { position: absolute; left: -260px; width: calc(230px * var(--z)); height: calc(64px * var(--z)); border-radius: 60px; background: rgba(255,255,255,.2); filter: blur(7px); animation: drift linear infinite; }
-  .cloud::before { content: ""; position: absolute; left: 24%; bottom: 25%; width: 46%; height: 150%; border-radius: 50%; background: inherit; }
-  @keyframes drift { to { transform: translateX(calc(100vw + 300px)); } }
+  .clouds { --w: 1024px; position: absolute; top: 0; left: 0; width: calc(100% + var(--w)); height: calc(var(--w) / 4); background-repeat: repeat-x; background-size: var(--w) 100%; will-change: transform; animation: drift 150s linear infinite; }
+  .clouds.far { --w: 620px; opacity: .55; animation-duration: 210s; }
+  .wx-bg .clouds { --w: 1800px; opacity: .5; } .wx-bg .clouds.far { display: none; }
+  @keyframes drift { from { transform: translateX(calc(var(--w) * -1)); } to { transform: none; } }
   .sky-fx i { position: absolute; top: -70px; width: 2px; height: 54px; background: linear-gradient(transparent, rgba(205,225,255,.7)); animation: skyfall linear infinite; }
   .sky.wx-snow .sky-fx i { width: 7px; height: 7px; border-radius: 50%; background: #fff; }
   .sky.wx-storm .sky-fx { animation: lightning 7s infinite; }
@@ -195,6 +197,7 @@ export const appStyles = css`
   @media (max-width: 600px) {
     .sky { min-height: 146px; } .sky-main { padding: 9px 14px 0; } .sky-foot { padding: 3px 12px 4px; }
     .sky-clock { font-size: 52px; } .sky-date { font-size: 14px; margin-top: 2px; } .sky-now b { font-size: 32px; } .sky-now { font-size: 13px; }
+    .clouds { --w: 680px; } .clouds.far { --w: 440px; }
     .sky-house { display: none; } .orb { width: 40px; height: 40px; margin-left: -20px; }
     .today { padding: 7px 13px; border-radius: 14px; } .week, .today-todo, .today-ev:nth-child(n + 2) { display: none; }
     .home, .rooms, .hero { gap: 7px; }
@@ -219,7 +222,7 @@ export const appStyles = css`
   .eq i:nth-child(2) { animation-duration: .7s; } .eq i:nth-child(3) { animation-duration: 1.3s; }
   @keyframes eq { from { transform: scaleY(.25); } }
   @media (prefers-reduced-motion: reduce) {
-    .room-tile, .room-tile.lit::before, .orb, .star, .cloud, .sky-fx i, .sky-clock span, .eq i, .wx-bg, .wx-bg i, .sky.wx-storm .sky-fx { animation: none; }
+    .room-tile, .room-tile.lit::before, .orb, .star, .clouds, .sky-fx i, .sky-clock span, .eq i, .wx-bg, .wx-bg i, .sky.wx-storm .sky-fx { animation: none; }
     .sky-fx i, .wx-bg i { display: none; }
   }
   .scenes { display: flex; gap: 10px; flex-wrap: wrap; }

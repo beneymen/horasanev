@@ -1,4 +1,5 @@
 // Home page: living sky with clock and forecast, today card, now playing, room cards.
+import { cloudImage } from "./clouds.js";
 import { html, svg, nothing } from "lit";
 import { callService, domainOf, duration, entityName, formatNumber, formatState, isActive, isUnavailable, pictureOf, stateObj } from "./ha.js";
 import { OPENING_CLASSES, safetyKind } from "./model.js";
@@ -139,13 +140,24 @@ function moonPath(phase) {
 }
 
 /** Falling rain or snow, stars and clouds. Shared by the sky card and the page background. */
-export function skyEffects(wx, { count = 40 } = {}) {
+export function skyEffects(app, wx, { count = 40 } = {}) {
   const kind = wx.replace("wx-", "");
   const n = (len, fn) => Array.from({ length: len }, (_, i) => fn(i));
+  const { hass } = app;
+  const w = stateObj(hass, app.config.settings.weather_entity);
+  const { day } = skyPosition(hass);
+  const partly = kind === "wind" || (kind === "cloud" && w && w.state === "partlycloudy");
+  const wet = ["rain", "storm", "snow"].includes(kind);
+  const layer = (shape, light, cls) => {
+    const url = cloudImage(shape, light, () => app.requestUpdate());
+    return url ? html`<b class="clouds ${cls}" style="background-image:url(${url})"></b>` : nothing;
+  };
+  const grey = kind === "storm" ? "storm" : day ? "grey" : "greynight";
   return html`
-    ${kind === "night" ? n(count, (i) => html`<b class="star" style="left:${(i * 61.8) % 100}%;top:${(i * 37.7) % 78}%;animation-delay:${(i % 9) * -0.6}s;--s:${1 + (i % 3)}px"></b>`) : nothing}
-    ${["cloud", "rain", "storm", "snow", "fog", "wind"].includes(kind) ? n(4, (i) => html`<b class="cloud" style="top:${[4, 26, 12, 40][i]}%;animation-duration:${[70, 95, 120, 84][i]}s;animation-delay:${[-10, -60, -85, -35][i]}s;--z:${[1, 0.7, 1.3, 0.55][i]}"></b>`) : nothing}
-    ${["rain", "storm", "snow"].includes(kind) ? n(count, (i) => html`<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 10) * -0.23}s;animation-duration:${kind === "snow" ? 6 + (i % 5) : 0.8 + (i % 5) * 0.15}s"></i>`) : nothing}
+    ${kind === "night" || (partly && !day) ? n(count, (i) => html`<b class="star" style="left:${(i * 61.8) % 100}%;top:${(i * 37.7) % 78}%;animation-delay:${(i % 9) * -0.6}s;--s:${1 + (i % 3)}px"></b>`) : nothing}
+    ${partly ? html`${layer("cumulus", day ? "day" : "night", "far")}${layer("cumulus", day ? "day" : "night", "near")}`
+      : wet || kind === "cloud" || kind === "fog" ? html`${layer("overcast", grey, "far")}${layer("overcast", grey, "near")}` : nothing}
+    ${wet ? n(count, (i) => html`<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 10) * -0.23}s;animation-duration:${kind === "snow" ? 6 + (i % 5) : 0.8 + (i % 5) * 0.15}s"></i>`) : nothing}
   `;
 }
 
@@ -176,14 +188,14 @@ function skyCard(app, rooms) {
   const y = 62 - Math.sin(sky.p * Math.PI) * 46;
   const hours = ((app.forecast && app.forecast.hourly) || []).filter((f) => new Date(f.datetime).getTime() > Date.now()).slice(0, 6);
   const today = app.forecast && app.forecast.daily && app.forecast.daily[0];
-  const covered = ["wx-rain", "wx-storm", "wx-snow", "wx-fog"].includes(wx);
+  const covered = ["wx-rain", "wx-storm", "wx-snow", "wx-fog"].includes(wx) || (w && w.state === "cloudy");
   const [hh, mm] = app.clock.split(":");
   return html`<section class="sky ${sky.day ? "day" : "dark"} ${sky.dusk ? "dusk" : ""} ${wx}">
     <div class="sky-fx" aria-hidden="true">
       <div class="orb ${sky.day ? "sun" : "moon"} ${covered ? "dim" : ""}" style="left:${x}%;top:${y}%">
         ${sky.day ? nothing : html`<svg viewBox="-22 -22 44 44"><circle r="20" class="moon-dark"></circle><path d=${moonPath(moonPhase())}></path></svg>`}
       </div>
-      ${skyEffects(wx, { count: 34 })}
+      ${skyEffects(app, wx, { count: 34 })}
       ${houseScene(app, rooms)}
     </div>
     <div class="sky-main">

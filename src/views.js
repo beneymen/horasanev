@@ -12,7 +12,7 @@ const tile = (app, id, card = {}, strip = "") =>
   html`<hev-tile .hass=${app.hass} entity-id=${id} .st=${stateObj(app.hass, id)} .card=${card} .stripName=${strip} ?editing=${app.editing}></hev-tile>`;
 
 // ------------------------------------------------------------------- home
-export const homeView = (app) => homePage(app, remainingItems(app), remainingCard);
+export const homeView = (app) => homePage(app, remainingItems(app));
 
 // ------------------------------------------------------------------- room
 export function roomView(app, roomId) {
@@ -97,17 +97,6 @@ export function remainingItems(app) {
     if (t.state === "active" || t.state === "paused") items.push({ kitchen: t.id, name: t.name, end: t.state === "active" ? new Date(t.end).getTime() : null, remaining: t.remaining, total: t.duration, paused: t.state === "paused" });
   }
   return items;
-}
-
-function remainingCard(app, r) {
-  const left = r.end ? (r.end - Date.now()) / 1000 : r.remaining;
-  const pct = r.total ? Math.max(0, Math.min(100, 100 - (left / r.total) * 100)) : null;
-  return html`<div class="card remaining" @click=${() => (r.kitchen ? app.go("kitchen") : app.openMoreInfo(r.id))}>
-    <div class="row between"><b class="ellipsis">${r.name}</b>${r.paused ? html`<span class="chip">Duraklatıldı</span>` : nothing}</div>
-    <div class="big-value">${duration(left)}</div>
-    ${r.end ? html`<div class="muted">Bitiş ${new Date(r.end).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div>` : nothing}
-    ${pct !== null ? html`<div class="tile-bar"><div style="width:${pct}%"></div></div>` : nothing}
-  </div>`;
 }
 
 // --------------------------------------------------------------- security

@@ -35,6 +35,7 @@ TABLET_FIELDS = {
     "theme",
     "screensaver",
     "wake_sensors",
+    "power",
     "dnd",
     "screen_hours",
     "return_home",

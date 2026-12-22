@@ -1,6 +1,6 @@
 // Home page: living sky with clock and forecast, today card, now playing, room cards.
 import { html, svg, nothing } from "lit";
-import { callService, domainOf, entityName, formatNumber, formatState, isActive, isUnavailable, pictureOf, stateObj } from "./ha.js";
+import { callService, domainOf, duration, entityName, formatNumber, formatState, isActive, isUnavailable, pictureOf, stateObj } from "./ha.js";
 import { OPENING_CLASSES, safetyKind } from "./model.js";
 import { iconFor } from "./cards.js";
 
@@ -56,7 +56,7 @@ function roomGlow(hass, on) {
   return colored ? `rgb(${colored.join(",")})` : "#ffc766";
 }
 
-function roomTile(app, room, index, total) {
+function roomTile(app, room, index, total, span) {
   const { hass } = app;
   const ids = room.entities.filter((e) => !room.hidden.includes(e));
   const lights = roomLights(hass, room);
@@ -71,29 +71,30 @@ function roomTile(app, room, index, total) {
   const hum = room.humidity_sensor && stateObj(hass, room.humidity_sensor);
   const motion = room.motion_sensor && stateObj(hass, room.motion_sensor);
   const alarm = ids.some((e) => safetyKind(hass, e) && stateObj(hass, e) && stateObj(hass, e).state === "on");
+  const showHum = hum && hum.state !== "" && !isNaN(Number(hum.state));
+  const moving = motion && motion.state === "on";
   const status = on.length ? `${on.length} ışık açık` : running.length ? `${running.length} cihaz açık` : lights.length ? "Işıklar kapalı" : "Açık cihaz yok";
   const stop = (e) => e.stopPropagation();
-  return html`<div class="room-tile ${on.length ? "lit" : running.length ? "busy" : ""} ${alarm ? "alert" : ""}" style="--glow:${roomGlow(hass, on)};--i:${index}" @click=${() => !app.editing && app.go("room", room.id)}>
-    <div class="row between">
+  return html`<div class="room-tile ${on.length ? "lit" : running.length ? "busy" : ""} ${alarm ? "alert" : ""}" style="--glow:${roomGlow(hass, on)};--i:${index}${span > 1 ? `;grid-column:span ${span}` : ""}" @click=${() => !app.editing && app.go("room", room.id)}>
+    <div class="room-head">
       <span class="room-icon"><ha-icon icon=${room.icon}></ha-icon></span>
-      ${app.editing ? html`<span class="row" @click=${stop}>
-        <button class="btn small" ?disabled=${index === 0} @click=${() => app.moveRoom(room.id, -1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>
-        <button class="btn small" ?disabled=${index === total - 1} @click=${() => app.moveRoom(room.id, 1)}><ha-icon icon="mdi:chevron-right"></ha-icon></button>
-        <button class="btn small" @click=${() => app.openDialog({ type: "edit-room", roomId: room.id })}><ha-icon icon="mdi:pencil"></ha-icon></button>
-      </span>` : tempVal !== null && tempVal !== undefined && tempVal !== "" && !isNaN(Number(tempVal)) ? html`<span class="room-temp">${formatNumber(tempVal, 1)}°</span>` : nothing}
+      <div class="room-text"><div class="room-name ellipsis">${room.name}</div><div class="room-status ellipsis">${status}</div></div>
+      ${!app.editing && tempVal !== null && tempVal !== undefined && tempVal !== "" && !isNaN(Number(tempVal)) ? html`<span class="room-temp">${formatNumber(tempVal, 1)}°</span>` : nothing}
     </div>
-    <div class="room-text">
-      <div class="room-name ellipsis">${room.name}</div>
-      <div class="room-status">${status}</div>
-      <div class="room-meta">
-        ${running.slice(0, 4).map((e) => html`<span class="run" title=${entityName(hass, e)}><ha-icon icon=${iconFor(stateObj(hass, e))}></ha-icon></span>`)}
+    ${app.editing ? html`<div class="room-lights" @click=${stop}>
+      <button ?disabled=${index === 0} aria-label="Öne al" @click=${() => app.moveRoom(room.id, -1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>
+      <button ?disabled=${index === total - 1} aria-label="Arkaya al" @click=${() => app.moveRoom(room.id, 1)}><ha-icon icon="mdi:chevron-right"></ha-icon></button>
+      <button aria-label="Odayı düzenle" @click=${() => app.openDialog({ type: "edit-room", roomId: room.id })}><ha-icon icon="mdi:pencil"></ha-icon></button>
+    </div>` : html`<div class="room-foot">
+      ${running.length || open || moving || showHum || alarm ? html`<div class="room-meta">
+        ${running.slice(0, 3).map((e) => html`<span class="run" title=${entityName(hass, e)}><ha-icon icon=${iconFor(stateObj(hass, e))}></ha-icon></span>`)}
         ${open ? html`<span class="warn"><ha-icon icon="mdi:door-open"></ha-icon>${open}</span>` : nothing}
-        ${motion && motion.state === "on" ? html`<span class="run" title="Hareket var"><ha-icon icon="mdi:motion-sensor"></ha-icon></span>` : nothing}
-        ${hum && hum.state !== "" && !isNaN(Number(hum.state)) ? html`<span><ha-icon icon="mdi:water-percent"></ha-icon>${formatNumber(hum.state, 0)}</span>` : nothing}
+        ${moving ? html`<span class="run" title="Hareket var"><ha-icon icon="mdi:motion-sensor"></ha-icon></span>` : nothing}
+        ${showHum ? html`<span><ha-icon icon="mdi:water-percent"></ha-icon>${formatNumber(hum.state, 0)}</span>` : nothing}
         ${alarm ? html`<span class="bad"><ha-icon icon="mdi:alert"></ha-icon>Uyarı</span>` : nothing}
-      </div>
-    </div>
-    ${app.editing ? nothing : lightButtons(app, room)}
+      </div>` : nothing}
+      ${lightButtons(app, room)}
+    </div>`}
   </div>`;
 }
 
@@ -197,7 +198,7 @@ function skyCard(app, rooms) {
     </div>
     <div class="sky-foot">
       ${hours.map((f) => html`<div class="sky-hour"><small>${hhmm(f.datetime)}</small><ha-icon icon=${app.weatherIcon(f.condition)}></ha-icon><b>${formatNumber(f.temperature, 0)}°</b></div>`)}
-      <div class="sky-hour sun-times"><small>${sky.day ? "Gün batımı" : "Gün doğumu"}</small><ha-icon icon=${sky.day ? "mdi:weather-sunset-down" : "mdi:weather-sunset-up"}></ha-icon><b>${hhmm(sky.day ? sky.set : sky.rise)}</b></div>
+      <div class="sky-hour sun-times"><small>${sky.day ? "Batış" : "Doğuş"}</small><ha-icon icon=${sky.day ? "mdi:weather-sunset-down" : "mdi:weather-sunset-up"}></ha-icon><b>${hhmm(sky.day ? sky.set : sky.rise)}</b></div>
     </div>
   </section>`;
 }
@@ -209,14 +210,13 @@ function todayCard(app) {
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
-  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
-  const days = new Date(year, month + 1, 0).getDate();
   const events = app.calendarEvents || [];
   const colors = {};
   events.forEach((ev) => {
-    const d = eventStart(ev);
-    if (d.getMonth() === month && d.getFullYear() === year) (colors[d.getDate()] = colors[d.getDate()] || []).push(ev._color);
+    const key = eventStart(ev).toDateString();
+    colors[key] = colors[key] || ev._color;
   });
+  const week = Array.from({ length: 7 }, (_, i) => new Date(year, month, now.getDate() + i));
   const next = events.filter((ev) => {
     const end = ev.end && (ev.end.dateTime || (ev.end.date && `${ev.end.date}T00:00:00`));
     return (end ? new Date(end) : eventStart(ev)) > now;
@@ -225,12 +225,7 @@ function todayCard(app) {
   const dayName = (d) => (d <= now || d.toDateString() === now.toDateString() ? "Bugün" : d.toDateString() === tomorrow ? "Yarın" : d.toLocaleDateString("tr-TR", { weekday: "short", day: "numeric", month: "short" }));
   const todo = app.config.calendar.todos.filter((t) => stateObj(app.hass, t) && Number(stateObj(app.hass, t).state) > 0).slice(0, 2);
   return html`<section class="today" @click=${() => app.go("calendar")}>
-    <div class="today-cal"><div class="today-month">${now.toLocaleDateString("tr-TR", { month: "long", year: "numeric" })}</div>
-    <div class="month-grid">
-      ${["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"].map((d) => html`<small>${d}</small>`)}
-      ${Array.from({ length: lead }, () => html`<span></span>`)}
-      ${Array.from({ length: days }, (_, i) => html`<span class="${i + 1 === now.getDate() ? "now" : ""} ${i + 1 < now.getDate() ? "past" : ""}">${i + 1}${colors[i + 1] ? html`<i style="background:${colors[i + 1][0]}"></i>` : nothing}</span>`)}
-    </div></div>
+    <div class="week">${week.map((d, i) => html`<span class=${i ? "" : "now"}><small>${d.toLocaleDateString("tr-TR", { weekday: "short" })}</small><b>${d.getDate()}</b><i style=${colors[d.toDateString()] ? `background:${colors[d.toDateString()]}` : ""}></i></span>`)}</div>
     <div class="today-list">
       ${next.length ? next.map((ev) => html`<div class="today-ev" style="border-color:${ev._color}"><b class="ellipsis">${ev.summary}</b><small>${dayName(eventStart(ev))}${ev.start.dateTime ? ` ${hhmm(ev.start.dateTime)}` : ""}</small></div>`)
         : html`<div class="muted">${app.config.calendar.calendars.length ? "Yaklaşan etkinlik yok" : "Takvim seçilmedi"}</div>`}
@@ -260,26 +255,32 @@ function nowPlaying(app) {
 }
 
 // ----------------------------------------------------------------------- page
-export function homeView(app, remaining, remainingCard) {
+/** The page fills the screen: every block has a small minimum size and grows into the free space. */
+export function homeView(app, remaining) {
   const { hass, config } = app;
   const rooms = app.visibleRooms();
-  const fav = (config.home.favorites || []).filter((id) => stateObj(hass, id));
+  const n = rooms.length;
+  const wide = window.innerWidth >= 900 && !app.narrow;
+  const cols = !wide ? Math.min(2, n) : n <= 4 ? n : n <= 10 ? Math.ceil(n / 2) : 5;
+  const spare = n % cols ? cols - (n % cols) : 0;
+  const fav = config.home.show_scenes === false ? [] : (config.home.favorites || []).filter((id) => stateObj(hass, id));
   const on = [...new Set(rooms.flatMap((r) => roomLights(hass, r)))].filter((e) => stateObj(hass, e).state === "on");
-  return html`
+  return html`<div class="home">
     ${app.safetyBanner()}
     <div class="hero">${skyCard(app, rooms)}${todayCard(app)}</div>
-    <div class="chips-row">${app.renderChips(["lights_on", "playing"])}</div>
-    ${nowPlaying(app)}
-    ${fav.length && config.home.show_scenes !== false ? html`<div class="section-title"><ha-icon icon="mdi:star-outline"></ha-icon>Hızlı</div>
-      <div class="scenes">${fav.map((id) => html`<button class="scene-btn" @click=${() => app.runEntity(id)}><ha-icon icon=${iconFor(stateObj(hass, id))}></ha-icon>${entityName(hass, id)}</button>`)}</div>` : nothing}
-    ${remaining.length ? html`<div class="section-title"><ha-icon icon="mdi:timer-sand"></ha-icon>Kalan süre</div><div class="grid" style="--tile:220px">${remaining.map((r) => remainingCard(app, r))}</div>` : nothing}
-    <div class="rooms-head"><h2>Odalar</h2>
-      ${app.editing ? html`<button class="btn small" @click=${() => app.addRoom()}><ha-icon icon="mdi:plus"></ha-icon>Oda ekle</button>`
-        : on.length ? html`<button class="btn all-off" @click=${() => app.confirmAction(`${on.length} ışık kapatılsın mı?`, () => setLights(app, on, false))}><ha-icon icon="mdi:lightbulb-off-outline"></ha-icon>Evdeki ${on.length} ışığı kapat</button>`
-        : html`<span class="muted">Bütün ışıklar kapalı</span>`}</div>
-    <div class="grid rooms-grid" style="--tile:${app.eff.large_cards ? 290 : 230}px">
-      ${rooms.map((r, i) => roomTile(app, r, i, rooms.length))}
+    <div class="strip">
+      ${nowPlaying(app)}
+      ${remaining.map((r) => html`<button class="chip on" @click=${() => (r.kitchen ? app.go("kitchen") : app.openMoreInfo(r.id))}><ha-icon icon="mdi:timer-sand"></ha-icon>${r.name} <b>${duration(r.end ? (r.end - Date.now()) / 1000 : r.remaining)}</b></button>`)}
+      ${app.renderChips(["lights_on", "playing", "kitchen_timers"])}
+      ${fav.map((id) => html`<button class="chip" @click=${() => app.runEntity(id)}><ha-icon icon=${iconFor(stateObj(hass, id))}></ha-icon>${entityName(hass, id)}</button>`)}
     </div>
-    ${app.editing ? html`<div class="row" style="margin-top:18px"><button class="btn" @click=${() => app.openDialog({ type: "add-entity", target: { kind: "room" } })}><ha-icon icon="mdi:plus-box-multiple"></ha-icon>Cihaz/kart ekle</button></div>` : nothing}
-  `;
+    <div class="rooms-head"><h2>Odalar</h2>
+      ${app.editing ? html`<div class="row"><button class="btn small" @click=${() => app.addRoom()}><ha-icon icon="mdi:plus"></ha-icon>Oda ekle</button>
+          <button class="btn small" @click=${() => app.openDialog({ type: "add-entity", target: { kind: "room" } })}><ha-icon icon="mdi:plus-box-multiple"></ha-icon>Cihaz/kart ekle</button></div>`
+        : on.length ? html`<button class="btn small" @click=${() => app.confirmAction(`${on.length} ışık kapatılsın mı?`, () => setLights(app, on, false))}><ha-icon icon="mdi:lightbulb-off-outline"></ha-icon>Evdeki ${on.length} ışığı kapat</button>`
+        : html`<span class="muted">Bütün ışıklar kapalı</span>`}</div>
+    <div class="rooms ${app.eff.large_cards ? "large" : ""}" style="grid-template-columns:repeat(${cols || 1},minmax(0,1fr))">
+      ${rooms.map((r, i) => roomTile(app, r, i, n, i === n - 1 ? 1 + spare : 1))}
+    </div>
+  </div>`;
 }

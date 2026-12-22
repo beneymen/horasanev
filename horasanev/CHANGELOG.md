@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 1.6.0
+
+- Ana sayfa kaydırmadan tek ekrana sığar: gökyüzü, 7 günlük takvim, çalan müzik ve bütün odalar birlikte görünür.
+- Enerji tasarrufu (tablet ayarları): oda boşalınca ekran kararır ve tabletin gerçek parlaklığı kısılır, sensör birini görünce ekran açılır.
+
 ## 1.5.2
 
 - Açık televizyon, oda kartında açık cihaz sayılır.

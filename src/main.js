@@ -22,7 +22,7 @@ import {
 import { greeting, skyEffects } from "./home.js";
 import { TalkSession, talkButton, talkOverlay, playClip, playPending, unlockAudio } from "./talk.js";
 
-const VERSION = "1.5.2";
+const VERSION = "1.6.0";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -297,13 +297,15 @@ class HorasanEvPanel extends LitElement {
     if (wakeActive) this._lastActivity = Date.now();
     const ss = eff.screensaver || {};
     const offHours = eff.screen_hours && eff.screen_hours.on && eff.screen_hours.off && !inTimeRange(eff.screen_hours.on, eff.screen_hours.off);
+    if (wakeActive && this.saver && !offHours) this.wake();
     if (!this.saver && !this.dialog && !this.editing && ((ss.enabled && idle > (ss.timeout || 180)) || (offHours && idle > 30))) this.saver = true;
     if (eff.return_home_after > 0 && idle > eff.return_home_after && this.view.page !== "home" && this.view.page !== "wizard" && this.view.page !== "settings" && !this.editing) this.view = this._pageFromKey(eff.start_page);
     if (this.dialog && this.dialog.until && Date.now() > this.dialog.until) this.dialog = null;
     if (this.cleaningUntil && Date.now() > this.cleaningUntil) this.cleaningUntil = 0;
     this.alerts = this.alerts.filter((a) => !a.until || Date.now() < a.until);
     if (this.saver && ss.style === "photo" && now.getSeconds() % 12 === 0) this._photoIndex = (this._photoIndex || 0) + 1;
-    this.requestUpdate();
+    this._syncBacklight();
+    if (!(this.saver && this._saverStyle() === "black")) this.requestUpdate();
   }
 
   _onActivity() {
@@ -317,6 +319,40 @@ class HorasanEvPanel extends LitElement {
   wake() {
     this._lastActivity = Date.now();
     this.saver = false;
+    this._syncBacklight();
+  }
+
+  _saverStyle() {
+    const { screen_hours: hours, screensaver } = this.eff;
+    return hours && hours.on && hours.off && !inTimeRange(hours.on, hours.off) ? "black" : (screensaver || {}).style;
+  }
+
+  // Set the tablet's real backlight through its Companion app. A web page cannot do this by itself.
+  setBacklight(level) {
+    const { service } = this.eff.power;
+    if (!service) return Promise.resolve();
+    const android = /Android/i.test(navigator.userAgent);
+    const send = (message, data) => callService(this._hass, "notify", service, { message, data });
+    if (!android) return send("kiosk_set_brightness", { level: level === 1 ? 2 : level }); // the app reads 1 as 100%
+    return Promise.resolve(send("command_auto_screen_brightness", { command: "turn_off", ttl: 0, priority: "high" }))
+      .then(() => send("command_screen_brightness_level", { command: Math.round(level * 2.55), ttl: 0, priority: "high" }));
+  }
+
+  _syncBacklight() {
+    if (!this.config || !this._hass) return;
+    const { save, service, bright, idle } = this.eff.power;
+    if (!save || !service || document.visibilityState !== "visible") {
+      this._backlight = null;
+      return;
+    }
+    const level = this.saver ? idle : bright;
+    if (this._backlight === level) return;
+    // Notifications are limited per day. Stop dimming well before the limit, so a dark screen can always be lit again.
+    const day = new Date().toDateString();
+    if (!this._dims || this._dims.day !== day) this._dims = { day, n: 0 };
+    if (this.saver && ++this._dims.n > 180) return;
+    this._backlight = level;
+    Promise.resolve(this.setBacklight(level)).catch((e) => console.warn("HorasanEv backlight:", e));
   }
 
   async _requestWakeLock() {
@@ -920,6 +956,9 @@ class HorasanEvPanel extends LitElement {
     const perf = s.performance_mode;
     if (perf) this.setAttribute("perf", ""); else this.removeAttribute("perf");
     const wide = window.innerWidth >= 900 && !this.narrow;
+    // Behind an opaque screensaver nothing is drawn: no animations, no camera streams, less power.
+    if (this.saver && this._saverStyle() !== "dim" && this.view.page !== "wizard")
+      return html`<div class="app" style=${this._themeVars()}>${this._screensaver()}${this._alerts()}${talkOverlay(this)}</div>`;
     const wx = perf ? "" : this._weatherClass();
     return html`<div class="app ${night ? "night" : ""} ${wide ? "wide" : "narrow"} ${wx}" style=${this._themeVars()} @hev-action=${this._onAction}>
       ${wx ? html`<div class="wx-bg ${wx}">${skyEffects(wx)}</div>` : nothing}
@@ -927,7 +966,7 @@ class HorasanEvPanel extends LitElement {
         ${wide ? this._rail() : nothing}
         <div class="content">
           ${this._topbar()}
-          <main>${this._page()}</main>
+          <main class=${this.view.page === "home" ? "fit" : ""}>${this._page()}</main>
         </div>
         ${!wide ? this._bottomNav() : nothing}
       `}
@@ -1110,7 +1149,7 @@ class HorasanEvPanel extends LitElement {
 
   _screensaver() {
     const ss = this.eff.screensaver || {};
-    const style = this.eff.screen_hours && this.eff.screen_hours.on && !inTimeRange(this.eff.screen_hours.on, this.eff.screen_hours.off) ? "black" : ss.style;
+    const style = this._saverStyle();
     const w = this.config.settings.weather_entity && stateObj(this._hass, this.config.settings.weather_entity);
     const photos = ss.photos || [];
     const photo = style === "photo" && photos.length ? photos[(this._photoIndex || 0) % photos.length] : null;

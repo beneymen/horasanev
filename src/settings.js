@@ -186,6 +186,21 @@ export function actionSelect(value, onChange) {
   return html`<select @change=${(e) => onChange(e.target.value)}>${[["default", "Varsayılan (aç/kapa)"], ["toggle", "Aç/kapa"], ["more-info", "Ayrıntı penceresi"], ["none", "Hiçbir şey"]].map(([v, l]) => html`<option value=${v} ?selected=${value === v}>${l}</option>`)}</select>`;
 }
 
+function powerForm(app, tablet, self, save) {
+  const power = { save: false, service: "", bright: 80, idle: 0, timeout: 60, ...(tablet.power || {}) };
+  const set = (patch) => save({ power: { ...power, ...patch } });
+  const num = (key, min, max) => html`<input type="number" min=${min} max=${max} .value=${String(power[key])} @change=${(e) => set({ [key]: Math.max(min, Math.min(max, Number(e.target.value) || 0)) })} />`;
+  return html`
+    ${check("Enerji tasarrufu: oda boşken ekran kararsın", power.save, (v) => set({ save: v }))}
+    ${power.save ? html`<div class="row wrap">
+        ${field("Kimse yokken kaç saniye sonra", num("timeout", 15, 3600))}
+        ${field("Açık parlaklık (%)", num("bright", 5, 100))}
+        ${field("Boş parlaklık (%)", num("idle", 0, 100))}
+      </div>
+      ${field("Bu tabletin Home Assistant uygulaması", html`<select @change=${(e) => set({ service: e.target.value })}><option value="">Seçilmedi: yalnız siyah ekran</option>${app.phoneServices().map((p) => html`<option value=${p.id} ?selected=${power.service === p.id}>${p.name}</option>`)}</select>`, "Seçilince ekranın gerçek ışığı kısılır; asıl tasarruf budur. iPad: uygulamada kiosk modu ve uzaktan komutlar açık olmalı. Android: sistem ayarlarını değiştirme izni gerekir.")}
+      ${self && power.service ? html`<button class="btn small" @click=${() => { app.setBacklight(power.idle); setTimeout(() => app.setBacklight(power.bright), 4000); app.toast("Ekran kısılıp 4 saniye sonra açılmalı"); }}><ha-icon icon="mdi:brightness-6"></ha-icon>Parlaklığı dene</button>` : nothing}` : nothing}`;
+}
+
 export function tabletForm(app, tablet, self) {
   if (!tablet) return html`<div class="muted">Tablet kaydı yükleniyor…</div>`;
   const save = (patch) => app.saveTablet(tablet.id, patch);
@@ -200,6 +215,7 @@ export function tabletForm(app, tablet, self) {
     ${field("Açılış sayfası", html`<select @change=${(e) => save({ start_page: e.target.value })}>${pages.map((p) => html`<option value=${p.key} ?selected=${(tablet.start_page || "home") === p.key}>${p.label}</option>`)}</select>`)}
     ${field("Tema", html`<select @change=${(e) => save({ theme: e.target.value || null })}><option value="">Evin teması</option>${Object.entries(THEMES).map(([id, t]) => html`<option value=${id} ?selected=${tablet.theme === id}>${t.name}</option>`)}</select>`)}
     ${field("Hareketle uyanma sensörleri", app.multiPicker(tablet.wake_sensors || [], (v) => save({ wake_sensors: v }), ["binary_sensor"]), "Biri algılanınca ekran uyanır, algılama sürdükçe kararmaz.")}
+    ${powerForm(app, tablet, self, save)}
     <div class="row wrap">
       ${field("Ekran koruyucu süresi (sn, boş: evin ayarı)", html`<input type="number" min="15" .value=${String((tablet.screensaver || {}).timeout || "")} @change=${(e) => save({ screensaver: { ...(tablet.screensaver || {}), timeout: e.target.value ? Number(e.target.value) : undefined } })} />`)}
       ${field("Ekran koruyucu görünümü", html`<select @change=${(e) => save({ screensaver: { ...(tablet.screensaver || {}), style: e.target.value || undefined } })}><option value="">Evin ayarı</option>${[["clock", "Saat ve hava"], ["photo", "Fotoğraf"], ["dim", "Kararmış"], ["black", "Siyah"]].map(([v, l]) => html`<option value=${v} ?selected=${(tablet.screensaver || {}).style === v}>${l}</option>`)}</select>`)}

@@ -286,6 +286,9 @@ export function effective(cfg, tablet) {
   if (t.screensaver) s.screensaver = { ...s.screensaver, ...t.screensaver };
   if (t.return_home !== undefined && t.return_home !== null && t.return_home !== "") s.return_home_after = Number(t.return_home);
   s.wake_sensors = t.wake_sensors || [];
+  // Saving mode: a black screen soon after the room empties, plus the real backlight when a Companion app is linked.
+  s.power = { save: false, service: "", bright: 80, idle: 0, timeout: 60, ...(t.power || {}) };
+  if (s.power.save) s.screensaver = { ...s.screensaver, enabled: true, style: "black", timeout: s.power.timeout };
   s.dnd = t.dnd || null;
   s.screen_hours = t.screen_hours || null;
   s.large_cards = !!t.large_cards;

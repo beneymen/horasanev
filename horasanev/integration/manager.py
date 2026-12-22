@@ -13,6 +13,7 @@ from homeassistant.helpers.event import (
     async_call_later,
     async_track_point_in_utc_time,
     async_track_state_change_event,
+    async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -28,6 +29,9 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 MAX_BACKUPS = 15
+CHARGE_CHECK = timedelta(minutes=5)
+# With no battery report for this long, charge anyway: a flat tablet cannot report either.
+CHARGE_STALE = timedelta(hours=6)
 TABLET_FIELDS = {
     "name",
     "rooms",
@@ -36,6 +40,7 @@ TABLET_FIELDS = {
     "screensaver",
     "wake_sensors",
     "power",
+    "charge",
     "dnd",
     "screen_hours",
     "return_home",
@@ -75,6 +80,7 @@ class HorasanEvManager:
         self._rule_pending: dict[str, CALLBACK_TYPE] = {}
         self._rule_last_fired: dict[str, datetime] = {}
         self._timer_unsubs: dict[str, CALLBACK_TYPE] = {}
+        self._charge_unsub: CALLBACK_TYPE | None = None
 
     # ------------------------------------------------------------------ storage
     async def async_load(self) -> None:
@@ -88,6 +94,7 @@ class HorasanEvManager:
                 self.timers[key].update(value)
         self._restore_timers()
         self._setup_rules()
+        self._charge_unsub = async_track_time_interval(self.hass, self._check_charging, CHARGE_CHECK)
 
     @callback
     def _data(self) -> dict[str, Any]:
@@ -103,6 +110,9 @@ class HorasanEvManager:
         self._store.async_delay_save(self._data, 1.0)
 
     async def async_unload(self) -> None:
+        if self._charge_unsub:
+            self._charge_unsub()
+            self._charge_unsub = None
         for unsub in self._rule_unsubs:
             unsub()
         self._rule_unsubs.clear()
@@ -163,18 +173,61 @@ class HorasanEvManager:
         tablet = self.tablets.get(tablet_id)
         if tablet is None:
             return None
+        old_plug = self._charge_plug(tablet)
         for key, value in data.items():
             if key in TABLET_FIELDS:
                 tablet[key] = value
+        if "charge" in data:
+            if old_plug and old_plug != self._charge_plug(tablet):
+                self._switch_plug(old_plug, True)
+            self._check_charging()
         self._schedule_save()
         self.push({"type": "tablets", "tablets": self.tablets})
         return tablet
 
     @callback
     def delete_tablet(self, tablet_id: str) -> None:
-        self.tablets.pop(tablet_id, None)
+        tablet = self.tablets.pop(tablet_id, None)
+        if tablet and (plug := self._charge_plug(tablet)):
+            self._switch_plug(plug, True)
         self._schedule_save()
         self.push({"type": "tablets", "tablets": self.tablets})
+
+    # ----------------------------------------------------------------- charging
+    @staticmethod
+    def _charge_plug(tablet: dict[str, Any]) -> str | None:
+        """The smart plug this tablet controls, or None when charge control is off."""
+        charge = tablet.get("charge") or {}
+        return charge.get("plug") if charge.get("on") and charge.get("battery") and charge.get("plug") else None
+
+    @callback
+    def _switch_plug(self, plug: str, on: bool) -> None:
+        state = self.hass.states.get(plug)
+        if state is None or state.state != ("off" if on else "on"):
+            return
+        self.hass.async_create_task(
+            self.hass.services.async_call(plug.split(".")[0], "turn_on" if on else "turn_off", {"entity_id": plug})
+        )
+
+    @callback
+    def _check_charging(self, _now: datetime | None = None) -> None:
+        """Keep each tablet's battery between its two limits with a smart plug."""
+        for tablet in self.tablets.values():
+            plug = self._charge_plug(tablet)
+            if not plug:
+                continue
+            charge = tablet["charge"]
+            low = float(charge.get("low") or 30)
+            high = max(float(charge.get("high") or 80), low + 10)
+            state = self.hass.states.get(charge["battery"])
+            try:
+                level = float(state.state) if state else None
+            except ValueError:
+                level = None
+            if level is None or dt_util.utcnow() - state.last_reported > CHARGE_STALE or level <= low:
+                self._switch_plug(plug, True)
+            elif level >= high:
+                self._switch_plug(plug, False)
 
     @callback
     def resolve_target(self, target: str | None) -> str | None:

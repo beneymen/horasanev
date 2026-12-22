@@ -201,6 +201,25 @@ function powerForm(app, tablet, self, save) {
       ${self && power.service ? html`<button class="btn small" @click=${() => { app.setBacklight(power.idle); setTimeout(() => app.setBacklight(power.bright), 4000); app.toast("Ekran kısılıp 4 saniye sonra açılmalı"); }}><ha-icon icon="mdi:brightness-6"></ha-icon>Parlaklığı dene</button>` : nothing}` : nothing}`;
 }
 
+function chargeForm(app, tablet, save) {
+  const charge = { on: false, battery: "", plug: "", low: 30, high: 80, ...(tablet.charge || {}) };
+  const set = (patch) => save({ charge: { ...charge, ...patch } });
+  const { states } = app.hass;
+  const batteries = Object.keys(states).filter((id) => id.startsWith("sensor.") && states[id].attributes.device_class === "battery");
+  const num = (key, min, max) => html`<input type="number" min=${min} max=${max} .value=${String(charge[key])} @change=${(e) => set({ [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })} />`;
+  const level = states[charge.battery];
+  return html`
+    ${check("Pil koruma: şarjı akıllı prizle yönet", charge.on, (v) => set({ on: v }))}
+    ${charge.on ? html`
+      ${field("Tabletin pil sensörü", html`<select @change=${(e) => set({ battery: e.target.value })}><option value="">Seç</option>${batteries.map((id) => html`<option value=${id} ?selected=${charge.battery === id}>${states[id].attributes.friendly_name || id} (${states[id].state}%)</option>`)}</select>`)}
+      ${field("Tabletin takılı olduğu akıllı priz", app.entityPicker(charge.plug, (v) => set({ plug: v }), ["switch"]), "Bu prizde yalnız tabletin adaptörü takılı olsun; priz kendiliğinden açılıp kapanır.")}
+      <div class="row wrap">
+        ${field("Şarj başlasın (%)", num("low", 15, 70))}
+        ${field("Şarj dursun (%)", num("high", 40, 100))}
+      </div>
+      <small class="muted">${charge.battery && charge.plug ? `Pil %${level ? level.state : "?"}, priz ${states[charge.plug] ? (states[charge.plug].state === "on" ? "açık" : states[charge.plug].state === "off" ? "kapalı" : "ulaşılamıyor") : "yok"}. ` : "Çalışması için pil sensörünü ve prizi seç. "}6 saat pil bilgisi gelmezse priz güvenlik için açılır.</small>` : nothing}`;
+}
+
 export function tabletForm(app, tablet, self) {
   if (!tablet) return html`<div class="muted">Tablet kaydı yükleniyor…</div>`;
   const save = (patch) => app.saveTablet(tablet.id, patch);
@@ -216,6 +235,7 @@ export function tabletForm(app, tablet, self) {
     ${field("Tema", html`<select @change=${(e) => save({ theme: e.target.value || null })}><option value="">Evin teması</option>${Object.entries(THEMES).map(([id, t]) => html`<option value=${id} ?selected=${tablet.theme === id}>${t.name}</option>`)}</select>`)}
     ${field("Hareketle uyanma sensörleri", app.multiPicker(tablet.wake_sensors || [], (v) => save({ wake_sensors: v }), ["binary_sensor"]), "Biri algılanınca ekran uyanır, algılama sürdükçe kararmaz.")}
     ${powerForm(app, tablet, self, save)}
+    ${chargeForm(app, tablet, save)}
     <div class="row wrap">
       ${field("Ekran koruyucu süresi (sn, boş: evin ayarı)", html`<input type="number" min="15" .value=${String((tablet.screensaver || {}).timeout || "")} @change=${(e) => save({ screensaver: { ...(tablet.screensaver || {}), timeout: e.target.value ? Number(e.target.value) : undefined } })} />`)}
       ${field("Ekran koruyucu görünümü", html`<select @change=${(e) => save({ screensaver: { ...(tablet.screensaver || {}), style: e.target.value || undefined } })}><option value="">Evin ayarı</option>${[["clock", "Saat ve hava"], ["photo", "Fotoğraf"], ["dim", "Kararmış"], ["black", "Siyah"]].map(([v, l]) => html`<option value=${v} ?selected=${(tablet.screensaver || {}).style === v}>${l}</option>`)}</select>`)}

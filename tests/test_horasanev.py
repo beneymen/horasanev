@@ -302,3 +302,62 @@ async def test_push_to_talk_android_autoplay(hass, hass_ws_client) -> None:
     assert command["message"] == "command_activity"
     assert command["data"]["intent_uri"] == android[0].data["data"]["clickAction"]
     assert command["data"]["intent_type"] == "audio/mpeg"
+
+
+async def test_charge_control_keeps_battery_between_limits(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+    calls = []
+
+    async def _switch(call) -> None:
+        calls.append(call.service)
+        hass.states.async_set("switch.plug", "on" if call.service == "turn_on" else "off")
+
+    hass.services.async_register("switch", "turn_on", _switch)
+    hass.services.async_register("switch", "turn_off", _switch)
+    hass.states.async_set("switch.plug", "on")
+    hass.states.async_set("sensor.battery", "85")
+
+    await client.send_json_auto_id({"type": "horasanev/tablet/register", "info": {}})
+    tablet = (await client.receive_json())["result"]
+
+    async def save(charge) -> None:
+        await client.send_json_auto_id({"type": "horasanev/tablet/save", "tablet_id": tablet["id"], "data": {"charge": charge}})
+        assert (await client.receive_json())["success"]
+        await hass.async_block_till_done()
+
+    async def tick(**delta) -> None:
+        freezer.tick(timedelta(**delta))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+
+    charge = {"on": True, "battery": "sensor.battery", "plug": "switch.plug", "low": 30, "high": 80}
+    await save(charge)
+    assert calls == ["turn_off"]  # full enough: stop at once
+
+    hass.states.async_set("sensor.battery", "50")
+    await tick(minutes=6)
+    assert calls == ["turn_off"]  # between the limits nothing changes
+
+    hass.states.async_set("sensor.battery", "30")
+    await tick(minutes=6)
+    assert calls == ["turn_off", "turn_on"]
+
+    hass.states.async_set("sensor.battery", "80")
+    await tick(minutes=6)
+    assert calls[-1] == "turn_off" and len(calls) == 3
+
+    await tick(hours=7)  # no battery report: charge, and do not flap afterwards
+    await tick(minutes=6)
+    assert calls[-1] == "turn_on" and len(calls) == 4
+
+    hass.states.async_set("sensor.battery", "81")
+    await tick(minutes=6)
+    assert calls[-1] == "turn_off"
+    # The time jump expired the access token, so call the manager directly.
+    hass.data[DOMAIN].save_tablet(tablet["id"], {"charge": {**charge, "on": False}})
+    await hass.async_block_till_done()  # switching the feature off gives the power back
+    assert calls[-1] == "turn_on" and len(calls) == 6
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

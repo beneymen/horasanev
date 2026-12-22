@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 1.7.0
+
+- Pil koruma (tablet ayarları): tabletin takılı olduğu akıllı priz, pil %30'a inince açılır, %80'e çıkınca kapanır. Sınırlar değiştirilebilir.
+
 ## 1.6.0
 
 - Ana sayfa kaydırmadan tek ekrana sığar: gökyüzü, 7 günlük takvim, çalan müzik ve bütün odalar birlikte görünür.

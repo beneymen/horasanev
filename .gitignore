@@ -6,3 +6,5 @@ test/bundle.js
 .DS_Store
 .omc/
 test/legacy.out.mjs
+test/*.out.mjs
+test/frontend

@@ -1,13 +1,14 @@
 """Constants for HorasanEv."""
 
 DOMAIN = "horasanev"
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 
 PANEL_URL_PATH = "horasanev"
 PANEL_TITLE = "HorasanEv"
 PANEL_ICON = "mdi:home-heart"
 PANEL_COMPONENT = "horasanev-panel"
 STATIC_URL = "/horasanev_static"
+IPAD_URL = "/horasanev-ipad"
 
 STORAGE_VERSION = 1
 STORAGE_KEY = "horasanev.data"

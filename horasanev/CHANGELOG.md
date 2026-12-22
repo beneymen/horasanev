@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 1.9.0
+
+- Eski iPad'lerde bas-konuş diafon: iPad'in Safari'sinde `https://<adresin>/horasanev-ipad` sayfasını aç. Konuşur, gelen sesleri çalar; saat, hava ve oda ışıkları da aynı sayfadadır.
+- "HorasanEv Eski iPad" panosuna bu sayfayı açan **Diafon** düğmesi eklendi.
+
 ## 1.8.0
 
 - Eski iPad'ler (iOS 9-14) için ayrı bir HorasanEv: "HA Dashboard" uygulamasında **HorasanEv Eski iPad** panosunu seç. Saat, hava, oda kartları, ışık parlaklığı, "hepsini kapat", oda sayfaları ve takvim bulunur.

@@ -16,6 +16,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import (
     DOMAIN,
+    IPAD_URL,
     PANEL_COMPONENT,
     PANEL_ICON,
     PANEL_TITLE,
@@ -73,7 +74,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if not hass.data.get(DATA_STATIC):
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), False)]
+            [
+                StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), False),
+                # Light page with the intercom for iPads whose Safari cannot run the panel.
+                StaticPathConfig(IPAD_URL, str(FRONTEND_DIR / "ipad.html"), False),
+            ]
         )
         hass.data[DATA_STATIC] = True
 

@@ -17,6 +17,7 @@ const goTo = (path) => ({ action: "navigate", navigation_path: `/${LEGACY_DASHBO
 const switchAll = (ids, on) => ({ action: "perform-action", perform_action: `homeassistant.turn_${on ? "on" : "off"}`, target: { entity_id: ids } });
 
 // The app ignores buttons without an entity. The sun always exists and nothing can switch it.
+const openUrl = (url) => ({ action: "url", url_path: url });
 const button = (name, icon, tap_action) => ({ type: "button", entity: "sun.sun", name, icon, show_state: false, tap_action, hold_action: { action: "none" } });
 const buttons = (cards) => ({ type: "horizontal-stack", cards, ...width(12) });
 const lightButtons = (lights, on, off) => (lights.length ? [button(on, "mdi:lightbulb-on", switchAll(lights, true)), button(off, "mdi:lightbulb-off", switchAll(lights, false))] : []);
@@ -107,7 +108,10 @@ export function legacyDashboard(hass, cfg) {
   const calendars = cfg.calendar.calendars.filter((id) => stateObj(hass, id));
   const players = [...new Set(cfg.media.players)].filter((id) => stateObj(hass, id));
 
+  // Safari gives the microphone only to secure pages.
+  const secureUrl = /^https:/.test((hass.config && hass.config.external_url) || "") ? hass.config.external_url.replace(/\/$/, "") : null;
   const shortcuts = [
+    ...(secureUrl ? [button("Diafon", "mdi:microphone", openUrl(`${secureUrl}/horasanev-ipad`))] : []),
     ...(lights.length ? [button("Hepsini kapat", "mdi:lightbulb-off", switchAll(lights, false))] : []),
     ...(calendars.length ? [button("Takvim", "mdi:calendar", goTo("takvim"))] : []),
     ...others.map((room) => button(room.name, room.icon, goTo(viewPath(room)))),

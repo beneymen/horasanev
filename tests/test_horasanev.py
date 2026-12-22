@@ -361,3 +361,27 @@ async def test_charge_control_keeps_battery_between_limits(hass: HomeAssistant, 
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_old_ipad_page_and_wav_clip(hass: HomeAssistant, hass_ws_client, hass_client_no_auth) -> None:
+    """The light page is served without login and its WAV recordings reach the other screens."""
+    import base64
+    import struct
+
+    await _setup(hass)
+    http = await hass_client_no_auth()
+    page = await http.get("/horasanev-ipad")
+    assert page.status == 200 and "text/html" in page.headers["Content-Type"]
+    assert "/horasanev_static/ipad.js" in await page.text()
+    assert (await http.get("/horasanev_static/ipad.js")).status == 200
+
+    samples = b"\x00\x10" * 8000
+    wav = b"RIFF" + struct.pack("<I", 36 + len(samples)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16) + b"data" + struct.pack("<I", len(samples)) + samples
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "horasanev/subscribe", "tablet_id": "wall"})
+    assert (await client.receive_json())["success"]
+    await client.send_json_auto_id({"type": "horasanev/talk", "audio": base64.b64encode(wav).decode(), "mime": "audio/wav", "targets": ["wall"], "phones": [], "speakers": False, "tablet_id": "ipad", "duration": 0.5})
+    messages = [await client.receive_json() for _ in range(2)]
+    push = next(m for m in messages if m["type"] == "event")["event"]
+    assert push["type"] == "talk" and push["sender"] == "ipad"
+    assert (await http.get(push["url"])).status == 200

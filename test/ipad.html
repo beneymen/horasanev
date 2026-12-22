@@ -1,0 +1,35 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iPad test</title></head><body><script>
+// Fake Home Assistant and a 440 Hz microphone, so the page runs without a server.
+window.sent = [];
+localStorage.setItem("hassTokens", JSON.stringify({ refresh_token: "x", clientId: "c", hassUrl: location.origin }));
+const realFetch = window.fetch;
+window.fetch = (u, o) => (String(u) === "/auth/token" ? Promise.resolve(new Response(JSON.stringify({ access_token: "t" }))) : realFetch(u, o));
+const cfg = { setup_done: true, settings: { weather_entity: "weather.ev" }, rooms: [
+  { id: "a", name: "Salon", icon: "mdi:sofa", hidden: [], entities: ["light.tavan", "light.aplik"], temp_sensor: "sensor.isi" },
+  { id: "b", name: "Yatak odası", icon: "mdi:bed", hidden: [], entities: ["light.gece"] }, { id: "c", name: "Mutfak", icon: "mdi:silverware-fork-knife", hidden: [], entities: ["light.tezgah"] }] };
+const L = (n, s) => ({ s, a: { friendly_name: n } });
+const states = { "light.tavan": L("Salon Tavan", "on"), "light.aplik": L("Salon Aplik", "off"), "light.gece": L("Gece Lambası", "off"), "light.tezgah": L("Tezgah", "off"), "sensor.isi": L("Isı", "22.4"), "weather.ev": { s: "partlycloudy", a: { temperature: 9 } } };
+window.WebSocket = class {
+  constructor() { this.readyState = 1; window.ws = this; setTimeout(() => this.emit({ type: "auth_required" })); }
+  emit(m) { this.onmessage({ data: JSON.stringify(m) }); }
+  close() { this.readyState = 3; this.onclose(); }
+  send(raw) {
+    const m = JSON.parse(raw); sent.push(m);
+    const ok = (result) => setTimeout(() => this.emit({ id: m.id, type: "result", success: true, result }));
+    if (m.type === "auth") return this.emit({ type: "auth_ok" });
+    if (m.type === "ping") return this.emit({ id: m.id, type: "pong" });
+    if (m.type === "horasanev/get") return ok({ config: cfg, tablets: { me: { id: "me", name: "Eski iPad" }, t2: { id: "t2", name: "Eymen iPad 7" } } });
+    if (m.type === "horasanev/tablet/register") return ok({ id: "me", name: "Tablet 3" });
+    if (m.type === "get_config") return ok({ external_url: "https://ev.example" });
+    if (m.type === "horasanev/subscribe") this.pushId = m.id;
+    if (m.type === "subscribe_entities") setTimeout(() => this.emit({ id: m.id, type: "event", event: { a: states } }), 5);
+    ok(m.type === "horasanev/talk" ? { ok: true, failed: [] } : null);
+  }
+};
+navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(); const o = c.createOscillator(); const d = c.createMediaStreamDestination(); o.frequency.value = 440; o.connect(d); o.start(); return d.stream; };
+realFetch("frontend/ipad.html").then((r) => r.text()).then((t) => {
+  const doc = new DOMParser().parseFromString(t, "text/html");
+  document.head.appendChild(doc.querySelector("style")); document.body.appendChild(doc.querySelector("#app"));
+  const s = document.createElement("script"); s.src = "frontend/ipad.js"; document.body.appendChild(s);
+});
+</script></body></html>

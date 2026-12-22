@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HorasanEv iPad</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #10141c; color: #f2f5fa; }
+  body { font: 16px/1.35 -apple-system, "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; padding: 16px; }
+  button, .button { font: inherit; font-weight: 600; color: inherit; background: #262d3a; border: 0; border-radius: 12px; min-height: 48px; padding: 8px 14px; display: -webkit-inline-flex; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; touch-action: manipulation; }
+  button:active { opacity: .7; }
+  button:disabled { opacity: .45; }
+  button.on, .primary { background: #ffc766; color: #14181f; }
+  .big { min-height: 72px; font-size: 22px; padding: 12px 32px; border-radius: 20px; }
+  small { display: block; color: #a4aebf; font-size: 14px; }
+  b, small, .light { overflow: hidden; text-overflow: ellipsis; }
+  .icon { width: 24px; height: 24px; fill: currentColor; flex: none; margin-right: 8px; }
+  .grow { flex: 1; min-width: 0; }
+  .card { background: #1a202b; border-radius: 20px; padding: 16px; }
+  .card.lit { background: #3a3222; }
+  .grid { display: grid; grid-gap: 8px; }
+  .two { grid-template-columns: 1fr 1fr; }
+  .warn { color: #ffb4a0; }
+  header { display: flex; align-items: center; margin-bottom: 16px; }
+  .clock { font-size: 64px; font-weight: 200; line-height: 1; margin-right: 20px; font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-gap: 16px; grid-template-columns: 300px 1fr; align-items: start; }
+  .rooms { display: grid; grid-gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
+  .room { display: flex; align-items: center; min-height: 40px; }
+  .room + .grid { margin-top: 12px; }
+  .temp { font-size: 24px; font-weight: 300; }
+  .intercom { text-align: center; }
+  .talk { width: 190px; height: 190px; border-radius: 50%; background: #ffc766; color: #14181f; margin: 8px auto 0; touch-action: none; -webkit-touch-callout: none; }
+  .talk .icon { width: 88px; height: 88px; margin: 0; }
+  .talk:active { opacity: 1; }
+  .talk.recording { background: #ff6b5e; color: #fff; box-shadow: 0 0 0 14px rgba(255, 107, 94, .3); }
+  .incoming { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 2; display: flex; align-items: center; background: #2b3444; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
+  .incoming button { margin-left: 8px; }
+  .notice { position: fixed; top: 16px; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%); z-index: 3; background: #f2f5fa; color: #14181f; border-radius: 999px; padding: 10px 20px; font-weight: 600; }
+  .full { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 4; background: rgba(16, 20, 28, .94); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body><div id="app"></div><script src="/horasanev_static/ipad.js?v=1.9.0"></script></body>
+</html>

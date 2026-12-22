@@ -69,6 +69,14 @@ test("does not change when a light drops off", () => {
   assert.equal(JSON.stringify(legacyDashboard(hass, cfg)), before);
 });
 
+test("offers the intercom only when a secure address exists", () => {
+  const { hass, cfg } = setup();
+  const urls = () => cardsOf(legacyDashboard(hass, cfg).views[0]).map((c) => c.tap_action && c.tap_action.url_path).filter(Boolean);
+  assert.deepEqual(urls(), []);
+  hass.config.external_url = "https://ev.example/";
+  assert.deepEqual(urls(), ["https://ev.example/horasanev-ipad"]);
+});
+
 test("saves only when something changed, and never while starting or for non-admins", async () => {
   const { hass, cfg } = setup();
   const calls = [];

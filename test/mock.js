@@ -70,7 +70,8 @@ add("sensor.solar_power", "940", { friendly_name: "Güneş Paneli Güç", device
 add("sensor.elektrik_fiyat", "2.6", { friendly_name: "Elektrik Fiyatı", unit_of_measurement: "TRY/kWh", device_class: "monetary" }, null);
 add("sensor.gunluk_enerji", "8.4", { friendly_name: "Günlük Enerji", device_class: "energy", unit_of_measurement: "kWh", state_class: "total_increasing" }, null);
 add("sensor.kapi_sensoru_pil", "14", { friendly_name: "Kapı Sensörü Pil", device_class: "battery", unit_of_measurement: "%" }, "antre", { device: "kapi_pil" });
-add("weather.ev", "partlycloudy", { friendly_name: "Ev", temperature: 7, temperature_unit: "°C", humidity: 71, wind_speed: 14, wind_speed_unit: "km/h" }, null);
+add("sun.sun", "below_horizon", { next_rising: new Date(Date.now() + 9 * 3600e3).toISOString(), next_setting: new Date(Date.now() + 19 * 3600e3).toISOString() }, null);
+add("weather.ev", "partlycloudy", { friendly_name: "Ev", supported_features: 3, temperature: 7, temperature_unit: "°C", humidity: 71, wind_speed: 14, wind_speed_unit: "km/h" }, null);
 add("person.eymen", "home", { friendly_name: "Eymen" }, null);
 add("person.gulben", "not_home", { friendly_name: "Gülben" }, null);
 add("scene.film_gecesi", "unknown", { friendly_name: "Film Gecesi" }, null);
@@ -175,7 +176,13 @@ hass = {
   callWS, callService,
   callApi: async (method, path) => { log("api", method, path); return [{ summary: "Doktor randevusu", start: { dateTime: new Date(Date.now() + 86400000).toISOString() }, end: {} }, { summary: "Annemin doğum günü", start: { date: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }, end: {} }]; },
   hassUrl: (p) => p,
-  connection: { subscribeMessage: (cb, msg) => { log("subscribe", msg); subs.push(cb); return Promise.resolve(() => {}); } },
+  connection: { subscribeMessage: (cb, msg) => { log("subscribe", msg);
+    if (msg.type === "weather/subscribe_forecast") {
+      const step = msg.forecast_type === "daily" ? 86400e3 : 3600e3;
+      setTimeout(() => cb({ type: msg.forecast_type, forecast: Array.from({ length: 12 }, (_, i) => ({ datetime: new Date(Date.now() + i * step).toISOString(), condition: ["rainy", "cloudy", "clear-night", "sunny"][i % 4], temperature: 9 - (i % 5), templow: 2 })) }), 50);
+      return Promise.resolve(() => {});
+    }
+    subs.push(cb); return Promise.resolve(() => {}); } },
 };
 
 const panel = document.createElement("horasanev-panel");
@@ -183,3 +190,4 @@ document.body.appendChild(panel);
 panel.hass = hass;
 window.__hass = () => hass;
 window.__push = push;
+window.__set = setState;

@@ -2,7 +2,7 @@
 import { LitElement, html, nothing } from "lit";
 import { base } from "./styles.js";
 import { appStyles } from "./app-styles.js";
-import {
+import { supports,
   cameraUrl, callService, domainOf, duration, entityName, formatNumber, formatState, isActive, stateObj,
   toggle, uid, timeStr, dateStr, TOGGLEABLE, debounce,
 } from "./ha.js";
@@ -19,9 +19,10 @@ import { floorplanView } from "./floorplan.js";
 import {
   settingsView, wizardView, roomDialog, addEntityDialog, cardDialog, pageDialog, ruleDialog, announceDialog, tabletForm,
 } from "./settings.js";
+import { greeting, skyEffects } from "./home.js";
 import { TalkSession, talkButton, talkOverlay, playClip, playPending, unlockAudio } from "./talk.js";
 
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -43,6 +44,7 @@ class HorasanEvPanel extends LitElement {
     identify: { state: true },
     toastMsg: { state: true },
     loadError: { state: true },
+    forecast: { state: true },
   };
 
   constructor() {
@@ -100,6 +102,7 @@ class HorasanEvPanel extends LitElement {
     document.removeEventListener("visibilitychange", this._vis);
     if (this._unsub) this._unsub.then((u) => u && u()).catch(() => {});
     this._unsub = null;
+    this._stopForecast();
   }
 
   async _init() {
@@ -286,6 +289,8 @@ class HorasanEvPanel extends LitElement {
     this.clock = timeStr(now);
     this.dateText = dateStr(now);
     if (!this.config) return;
+    this._watchForecast();
+    if (this.view.page === "home") this.loadCalendar();
     const eff = this.eff;
     const idle = (Date.now() - this._lastActivity) / 1000;
     const wakeActive = (eff.wake_sensors || []).some((id) => stateObj(this._hass, id) && stateObj(this._hass, id).state === "on");
@@ -415,8 +420,10 @@ class HorasanEvPanel extends LitElement {
     if (page === "settings" || page === "wizard") return this.requirePin(() => { this.view = { page, id }; this.loadBackups(); });
     this.view = { page, id };
     if (page === "calendar") this.loadCalendar();
-    const main = this.renderRoot && this.renderRoot.querySelector("main");
-    if (main) main.scrollTop = 0;
+    this.updateComplete.then(() => {
+      const main = this.renderRoot.querySelector("main");
+      if (main) main.scrollTo({ top: 0, behavior: "instant" });
+    });
   }
 
   visibleRooms() {
@@ -807,11 +814,11 @@ class HorasanEvPanel extends LitElement {
   }
 
   // ---------------------------------------------------------- chips
-  renderChips() {
+  renderChips(skip = []) {
     const h = this._hass;
     const rooms = this.visibleRooms();
     const ids = rooms.flatMap((r) => r.entities.filter((e) => !r.hidden.includes(e)));
-    return (this.config.home.chips || []).map((c) => {
+    return (this.config.home.chips || []).filter((c) => !skip.includes(c.kind)).map((c) => {
       let text = "", show = true, cls = "", target = null;
       if (c.kind === "lights_on") {
         const n = ids.filter((e) => domainOf(e) === "light" && stateObj(h, e) && stateObj(h, e).state === "on");
@@ -870,8 +877,39 @@ class HorasanEvPanel extends LitElement {
     if (!this.config || !this.config.settings.live_weather_bg) return "";
     const st = this.config.settings.weather_entity && stateObj(this._hass, this.config.settings.weather_entity);
     if (!st) return "";
+    return this.weatherKind(st);
+  }
+
+  weatherKind(st) {
     const map = { sunny: "sun", "clear-night": "night", partlycloudy: "cloud", cloudy: "cloud", fog: "fog", rainy: "rain", pouring: "rain", "lightning-rainy": "storm", lightning: "storm", snowy: "snow", "snowy-rainy": "snow", hail: "snow", windy: "wind", "windy-variant": "wind" };
     return "wx-" + (map[st.state] || "cloud");
+  }
+
+  weatherIcon(condition) {
+    const map = { sunny: "sunny", "clear-night": "night", partlycloudy: "partly-cloudy", cloudy: "cloudy", fog: "fog", rainy: "rainy", pouring: "pouring", "lightning-rainy": "lightning-rainy", lightning: "lightning", snowy: "snowy", "snowy-rainy": "snowy-rainy", hail: "hail", windy: "windy", "windy-variant": "windy-variant" };
+    return `mdi:weather-${map[condition] || "cloudy"}`;
+  }
+
+  // Hourly and daily forecast, pushed by Home Assistant while the panel is open.
+  _watchForecast() {
+    const id = this.config.settings.weather_entity;
+    const st = id && stateObj(this._hass, id);
+    const key = st && st.state !== "unavailable" ? id : null;
+    if (key === this._fcKey || !this._hass.connection) return;
+    this._stopForecast();
+    this._fcKey = key;
+    if (!key) return;
+    this._fcUnsubs = [["daily", 1], ["hourly", 2]].filter(([, bit]) => supports(st, bit)).map(([type]) =>
+      this._hass.connection.subscribeMessage((m) => {
+        if (this._fcKey === key) this.forecast = { ...(this.forecast || {}), [type]: m.forecast || [] };
+      }, { type: "weather/subscribe_forecast", forecast_type: type, entity_id: key }).catch((e) => console.warn("HorasanEv forecast:", e)));
+  }
+
+  _stopForecast() {
+    (this._fcUnsubs || []).forEach((p) => p.then((u) => u && u()).catch(() => {}));
+    this._fcUnsubs = [];
+    this._fcKey = null;
+    this.forecast = null;
   }
 
   render() {
@@ -884,7 +922,7 @@ class HorasanEvPanel extends LitElement {
     const wide = window.innerWidth >= 900 && !this.narrow;
     const wx = perf ? "" : this._weatherClass();
     return html`<div class="app ${night ? "night" : ""} ${wide ? "wide" : "narrow"} ${wx}" style=${this._themeVars()} @hev-action=${this._onAction}>
-      ${wx ? html`<div class="wx-bg ${wx}">${["wx-rain", "wx-storm", "wx-snow"].includes(wx) ? Array.from({ length: 40 }, (_, i) => html`<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 10) * 0.23}s;animation-duration:${wx === "wx-snow" ? 6 + (i % 5) : 0.8 + (i % 5) * 0.15}s"></i>`) : nothing}</div>` : nothing}
+      ${wx ? html`<div class="wx-bg ${wx}">${skyEffects(wx)}</div>` : nothing}
       ${this.view.page === "wizard" ? html`<main class="wizard-main">${wizardView(this)}</main>` : html`
         ${wide ? this._rail() : nothing}
         <div class="content">
@@ -937,11 +975,23 @@ class HorasanEvPanel extends LitElement {
     return [v.page, v.id];
   }
 
+  // The home page has its own clock and weather, so its top bar greets and shows who is in.
+  _homeHead() {
+    const people = this.config.people.map((p) => stateObj(this._hass, p)).filter(Boolean).slice(0, 5);
+    return html`<div class="home-head"><h1>${greeting()}</h1>
+      <div class="who">${people.map((st) => {
+        const name = entityName(this._hass, st.entity_id);
+        const label = `${name}: ${st.state === "home" ? "evde" : "dışarıda"}`;
+        return html`<button class=${st.state === "home" ? "in" : ""} title=${label} aria-label=${label} @click=${() => this.go("people")}>${st.attributes.entity_picture ? html`<img src=${st.attributes.entity_picture} alt="" />` : name.charAt(0)}</button>`;
+      })}</div></div>`;
+  }
+
   _topbar() {
     const w = this.config.settings.weather_entity && stateObj(this._hass, this.config.settings.weather_entity);
+    const home = this.view.page === "home";
     return html`<header class="topbar">
-      <div class="tb-time"><div class="tb-clock">${this.clock}</div><div class="tb-date">${this.dateText}</div></div>
-      ${w ? html`<button class="tb-weather" @click=${() => this.openMoreInfo(w.entity_id)}><ha-icon icon=${iconFor(w)}></ha-icon><b>${formatNumber(w.attributes.temperature, 0)}°</b><span class="muted">${formatState(this._hass, w)}</span></button>` : nothing}
+      ${home ? this._homeHead() : html`<div class="tb-time"><div class="tb-clock">${this.clock}</div><div class="tb-date">${this.dateText}</div></div>`}
+      ${w && !home ? html`<button class="tb-weather" @click=${() => this.openMoreInfo(w.entity_id)}><ha-icon icon=${iconFor(w)}></ha-icon><b>${formatNumber(w.attributes.temperature, 0)}°</b><span class="muted">${formatState(this._hass, w)}</span></button>` : nothing}
       <div class="grow"></div>
       <div class="tb-actions">
         <button class="btn icon" title="Ara / Assist" @click=${() => this.openDialog({ type: "assist", query: "" })}><ha-icon icon="mdi:magnify"></ha-icon></button>

@@ -65,10 +65,66 @@ class HevTile extends LitElement {
     card: { attribute: false },
     stripName: { attribute: false },
     editing: { type: Boolean },
+    _level: { state: true },
   };
 
   createRenderRoot() {
     return this;
+  }
+
+  // What a horizontal drag on this tile changes, as a percentage. Null when there is nothing to set.
+  _slider() {
+    const st = this.st;
+    if (!st || st.state === "unavailable" || this.editing) return null;
+    const a = st.attributes;
+    const target = { entity_id: this.entityId };
+    const call = (domain, service, data) => callService(this.hass, domain, service, data, target);
+    switch (domainOf(this.entityId)) {
+      case "light":
+        if (!(a.supported_color_modes || []).some((m) => !["onoff", "unknown"].includes(m))) return null;
+        return { live: true, drag: true, label: "Parlaklık", value: st.state === "on" ? Math.max(1, Math.round(((a.brightness || 0) / 255) * 100)) : 0, set: (v) => (v ? call("light", "turn_on", { brightness_pct: v }) : call("light", "turn_off", {})) };
+      case "fan":
+        if (!supports(st, 1)) return null;
+        return { label: "Hız", value: st.state === "on" ? a.percentage || 0 : 0, set: (v) => call("fan", "set_percentage", { percentage: v }) };
+      case "cover":
+        if (!supports(st, 4)) return null;
+        return { label: "Açıklık", value: a.current_position || 0, set: (v) => call("cover", "set_cover_position", { position: v }) };
+      case "media_player":
+        if (!supports(st, 4) || a.volume_level === undefined) return null;
+        return { live: true, label: "Ses", value: Math.round(a.volume_level * 100), set: (v) => call("media_player", "volume_set", { volume_level: v / 100 }) };
+      default:
+        return null;
+    }
+  }
+
+  _send(slider, value, final) {
+    if (!final && (!slider.live || Date.now() - (this._sentAt || 0) < 250)) return;
+    if (this._sent === value) return;
+    this._sentAt = Date.now();
+    this._sent = value;
+    Promise.resolve(slider.set(value)).catch(() => (this._level = null));
+  }
+
+  // Keep the chosen level on screen until the device reports back.
+  _settle() {
+    clearTimeout(this._levelT);
+    this._levelT = setTimeout(() => (this._level = null), 2500);
+  }
+
+  _barValue(e) {
+    const box = this.querySelector(".tile-slider").getBoundingClientRect();
+    return Math.max(0, Math.min(100, Math.round(((e.clientX - box.left) / box.width) * 100)));
+  }
+
+  _key(e) {
+    const slider = this._slider();
+    const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+    if (!slider || !step) return;
+    e.preventDefault();
+    const from = this._level !== null && this._level !== undefined ? this._level : slider.value;
+    this._level = Math.max(0, Math.min(100, from + step));
+    this._send(slider, this._level, true);
+    this._settle();
   }
 
   _emit(kind) {
@@ -83,7 +139,11 @@ class HevTile extends LitElement {
     this._held = false;
     this._sx = e.clientX;
     this._sy = e.clientY;
+    this._onBar = !!(e.target.closest && e.target.closest(".tile-slider"));
+    this._drag = null;
+    this._pressed = true;
     clearTimeout(this._holdT);
+    if (this._onBar) return;
     this._holdT = setTimeout(() => {
       this._held = true;
       if (navigator.vibrate) navigator.vibrate(15);
@@ -91,11 +151,49 @@ class HevTile extends LitElement {
     }, 520);
   }
   _move(e) {
-    if (Math.abs(e.clientX - this._sx) > 12 || Math.abs(e.clientY - this._sy) > 12) clearTimeout(this._holdT);
+    if (!this._pressed) return;
+    const dx = e.clientX - this._sx;
+    const dy = e.clientY - this._sy;
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) clearTimeout(this._holdT);
+    if (!this._drag) {
+      if (this._held || Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+      const slider = this._slider();
+      if (!slider || !(this._onBar || slider.drag)) return;
+      this._drag = { slider, from: this._level !== null && this._level !== undefined ? this._level : slider.value, x: e.clientX };
+      this._sent = undefined;
+      clearTimeout(this._levelT);
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+    const width = this.getBoundingClientRect().width || 1;
+    this._level = this._onBar ? this._barValue(e) : Math.max(0, Math.min(100, Math.round(this._drag.from + ((e.clientX - this._drag.x) / width) * 110)));
+    this._send(this._drag.slider, this._level, false);
   }
-  _up() {
-    if (this.editing) return;
+  _cancel() {
     clearTimeout(this._holdT);
+    this._pressed = false;
+    if (this._drag) this._level = null;
+    this._drag = null;
+  }
+  _up(e) {
+    if (this.editing || !this._pressed) return;
+    this._pressed = false;
+    clearTimeout(this._holdT);
+    if (this._drag) {
+      this._send(this._drag.slider, this._level, true);
+      this._drag = null;
+      this._settle();
+      return;
+    }
+    if (this._onBar) {
+      const slider = this._slider();
+      if (!slider || Math.abs(e.clientY - this._sy) > 12) return;
+      this._sent = undefined;
+      this._level = Math.max(1, this._barValue(e));
+      this._send(slider, this._level, true);
+      this._settle();
+      return;
+    }
+    if (Math.abs(e.clientX - this._sx) > 12 || Math.abs(e.clientY - this._sy) > 12) return;
     if (this._held) return;
     const card = this.card || {};
     const hasDouble = card.double && card.double.action && card.double.action !== "none";
@@ -118,16 +216,19 @@ class HevTile extends LitElement {
     const d = domainOf(id);
     const card = this.card || {};
     const name = card.name || (this.hass ? entityName(this.hass, id, this.stripName) : id);
-    const unavailable = isUnavailable(st);
-    const active = isActive(st);
-    const bright = d === "light" && st && st.state === "on" && st.attributes.brightness ? Math.round((st.attributes.brightness / 255) * 100) : null;
+    // Some lights never report a state ("unknown") but still take commands.
+    const unavailable = isUnavailable(st) && !(d === "light" && st && st.state === "unknown");
+    const slider = this._slider();
+    const touched = this._level !== null && this._level !== undefined;
+    const level = slider ? (touched ? this._level : slider.value) : 0;
+    const active = slider && slider.drag && touched ? level > 0 : isActive(st);
     const rgb = d === "light" && st && st.attributes.rgb_color ? `rgb(${st.attributes.rgb_color.join(",")})` : null;
     const alertState = d === "binary_sensor" && st && st.state === "on" && ["smoke", "gas", "carbon_monoxide", "moisture", "safety"].includes(st.attributes.device_class);
     const pic = d === "media_player" && st && st.state === "playing" ? pictureOf(this.hass, st) : "";
     return html`<div
-      class="tile ${active ? "active" : ""} ${unavailable ? "unavail" : ""} ${alertState ? "alert" : ""} ${card.size === 2 ? "wide" : ""} d-${d}"
+      class="tile ${active ? "active" : ""} ${unavailable ? "unavail" : ""} ${alertState ? "alert" : ""} ${card.size === 2 ? "wide" : ""} ${slider ? "has-slider" : ""} ${slider && slider.drag ? "can-drag" : ""} d-${d}"
       style=${rgb && active ? `--tile-on:${rgb}` : ""}
-      @pointerdown=${this._down} @pointermove=${this._move} @pointerup=${this._up} @pointerleave=${() => clearTimeout(this._holdT)}
+      @pointerdown=${this._down} @pointermove=${this._move} @pointerup=${this._up} @pointercancel=${this._cancel} @pointerleave=${() => { if (!this._drag) this._cancel(); }}
       @contextmenu=${(e) => e.preventDefault()}
     >
       ${pic ? html`<div class="tile-art" style="background-image:url('${pic}')"></div>` : nothing}
@@ -136,8 +237,9 @@ class HevTile extends LitElement {
         ${this._quick(d, st)}
       </div>
       <div class="tile-name ellipsis">${name}</div>
-      <div class="tile-state ellipsis">${formatState(this.hass, st)}</div>
-      ${bright !== null ? html`<div class="tile-bar"><div style="width:${bright}%"></div></div>` : nothing}
+      <div class="tile-state ellipsis">${d === "light" && st && st.state !== "unavailable" ? (active ? "Açık" : st.state === "unknown" && !touched ? "Durum bildirmiyor" : "Kapalı") : formatState(this.hass, st)}</div>
+      ${slider ? html`<div class="tile-slider" role="slider" tabindex="0" aria-label=${`${name} ${slider.label}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${level} @keydown=${this._key}>
+        <div style="width:${level}%"></div><span>${slider.label}</span><b>%${level}</b></div>` : nothing}
       ${this.editing ? html`<div class="tile-edit"><ha-icon icon="mdi:drag"></ha-icon></div>` : nothing}
     </div>`;
   }

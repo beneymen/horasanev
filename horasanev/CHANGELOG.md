@@ -1,5 +1,12 @@
 # Değişiklikler
 
+## 1.5.0
+
+- Lamba parlaklığı kartın üstünden ayarlanır: kartı sağa sola kaydır ya da yüzde çubuğuna dokun. Perde, fan ve ses için de kartta çubuk var.
+- Oda kartlarında bütün ışıkları açan ve kapatan düğmeler var. Işığı yanan oda kendi ışığının renginde parlar.
+- Ana sayfa yenilendi: canlı gökyüzü, büyük saat, saatlik hava tahmini, ay takvimi, yaklaşan etkinlikler ve çalan müzik.
+- Durum bildirmeyen lambalar (Govee gibi) panelden kullanılabilir.
+
 ## 1.4.0
 
 - Home Assistant uygulamasının kiosk modunda HorasanEv seçilebilir: "HorasanEv Kiosk" panosu kendiliğinden oluşturulur.

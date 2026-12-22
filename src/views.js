@@ -6,66 +6,13 @@ import {
 } from "./ha.js";
 import { MOTION_CLASSES, OPENING_CLASSES, conditionsPass, safetyKind } from "./model.js";
 import { iconFor } from "./cards.js";
+import { homeView as homePage, lightButtons } from "./home.js";
 
 const tile = (app, id, card = {}, strip = "") =>
   html`<hev-tile .hass=${app.hass} entity-id=${id} .st=${stateObj(app.hass, id)} .card=${card} .stripName=${strip} ?editing=${app.editing}></hev-tile>`;
 
 // ------------------------------------------------------------------- home
-export function homeView(app) {
-  const { hass, config } = app;
-  const rooms = app.visibleRooms();
-  const fav = (config.home.favorites || []).filter((id) => stateObj(hass, id));
-  const remaining = remainingItems(app);
-  return html`
-    ${app.safetyBanner()}
-    <div class="chips-row">${app.renderChips()}</div>
-    ${fav.length && config.home.show_scenes !== false ? html`<div class="section-title"><ha-icon icon="mdi:star-outline"></ha-icon>Hızlı</div>
-      <div class="scenes">${fav.map((id) => html`<button class="scene-btn" @click=${() => app.runEntity(id)}><ha-icon icon=${iconFor(stateObj(hass, id))}></ha-icon>${entityName(hass, id)}</button>`)}</div>` : nothing}
-    ${remaining.length ? html`<div class="section-title"><ha-icon icon="mdi:timer-sand"></ha-icon>Kalan süre</div><div class="grid" style="--tile:220px">${remaining.map((r) => remainingCard(app, r))}</div>` : nothing}
-    <div class="section-title row between"><span class="row"><ha-icon icon="mdi:floor-plan"></ha-icon>Odalar</span>
-      ${app.editing ? html`<button class="btn small" @click=${() => app.addRoom()}><ha-icon icon="mdi:plus"></ha-icon>Oda ekle</button>` : nothing}</div>
-    <div class="grid rooms-grid" style="--tile:${app.eff.large_cards ? 260 : 200}px">
-      ${rooms.map((r, i) => roomTile(app, r, i, rooms.length))}
-    </div>
-    ${app.editing ? html`<div class="row" style="margin-top:18px"><button class="btn" @click=${() => app.openDialog({ type: "add-entity", target: { kind: "room" } })}><ha-icon icon="mdi:plus-box-multiple"></ha-icon>Cihaz/kart ekle</button></div>` : nothing}
-  `;
-}
-
-function roomTile(app, room, index, total) {
-  const { hass } = app;
-  const ids = room.entities.filter((e) => !room.hidden.includes(e));
-  const lightsOn = ids.filter((e) => domainOf(e) === "light" && stateObj(hass, e) && stateObj(hass, e).state === "on").length;
-  const open = ids.filter((e) => {
-    const s = stateObj(hass, e);
-    return s && domainOf(e) === "binary_sensor" && OPENING_CLASSES.has(s.attributes.device_class) && s.state === "on";
-  }).length;
-  const temp = room.temp_sensor && stateObj(hass, room.temp_sensor);
-  const tempVal = temp ? (domainOf(temp.entity_id) === "climate" ? temp.attributes.current_temperature : temp.state) : null;
-  const hum = room.humidity_sensor && stateObj(hass, room.humidity_sensor);
-  const motion = room.motion_sensor && stateObj(hass, room.motion_sensor);
-  const alarm = ids.some((e) => safetyKind(hass, e) && stateObj(hass, e) && stateObj(hass, e).state === "on");
-  const media = ids.find((e) => domainOf(e) === "media_player" && stateObj(hass, e) && stateObj(hass, e).state === "playing");
-  return html`<div class="room-tile ${lightsOn ? "lit" : ""} ${alarm ? "alert" : ""}" @click=${() => !app.editing && app.go("room", room.id)}>
-    <div class="row between">
-      <span class="room-icon"><ha-icon icon=${room.icon}></ha-icon></span>
-      ${app.editing ? html`<span class="row" @click=${(e) => e.stopPropagation()}>
-        <button class="btn small" ?disabled=${index === 0} @click=${() => app.moveRoom(room.id, -1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>
-        <button class="btn small" ?disabled=${index === total - 1} @click=${() => app.moveRoom(room.id, 1)}><ha-icon icon="mdi:chevron-right"></ha-icon></button>
-        <button class="btn small" @click=${() => app.openDialog({ type: "edit-room", roomId: room.id })}><ha-icon icon="mdi:pencil"></ha-icon></button>
-      </span>` : tempVal !== null && tempVal !== undefined && !isNaN(Number(tempVal)) ? html`<span class="room-temp">${formatNumber(tempVal, 1)}°</span>` : nothing}
-    </div>
-    <div class="room-name">${room.name}</div>
-    <div class="room-meta">
-      ${lightsOn ? html`<span class="on"><ha-icon icon="mdi:lightbulb-on"></ha-icon>${lightsOn}</span>` : nothing}
-      ${open ? html`<span class="warn"><ha-icon icon="mdi:door-open"></ha-icon>${open}</span>` : nothing}
-      ${motion && motion.state === "on" ? html`<span class="on"><ha-icon icon="mdi:motion-sensor"></ha-icon></span>` : nothing}
-      ${hum && !isNaN(Number(hum.state)) ? html`<span><ha-icon icon="mdi:water-percent"></ha-icon>${formatNumber(hum.state, 0)}</span>` : nothing}
-      ${media ? html`<span class="on"><ha-icon icon="mdi:music"></ha-icon></span>` : nothing}
-      ${alarm ? html`<span class="bad"><ha-icon icon="mdi:alert"></ha-icon>Uyarı</span>` : nothing}
-      ${!lightsOn && !open && !alarm ? html`<span class="muted">${ids.length} cihaz</span>` : nothing}
-    </div>
-  </div>`;
-}
+export const homeView = (app) => homePage(app, remainingItems(app), remainingCard);
 
 // ------------------------------------------------------------------- room
 export function roomView(app, roomId) {
@@ -82,12 +29,11 @@ export function roomView(app, roomId) {
   ];
   const used = new Set();
   const graphs = ids.filter((e) => domainOf(e) === "sensor" && ["temperature", "humidity", "power", "carbon_dioxide"].includes((stateObj(app.hass, e) || { attributes: {} }).attributes.device_class)).slice(0, 2);
-  const lights = ids.filter((e) => domainOf(e) === "light");
   return html`
     <div class="row between" style="margin-bottom:6px">
       <div class="row"><button class="btn icon" @click=${() => app.go("home")}><ha-icon icon="mdi:arrow-left"></ha-icon></button><h1 class="page-title">${room.name}</h1></div>
       <div class="row">
-        ${lights.length > 1 && !app.editing ? html`<button class="btn small" @click=${() => app.hass.callService("light", "turn_off", {}, { entity_id: lights })}><ha-icon icon="mdi:lightbulb-off"></ha-icon>Hepsini kapat</button>` : nothing}
+        ${!app.editing ? lightButtons(app, room) : nothing}
         ${app.editing ? html`<button class="btn small" @click=${() => app.openDialog({ type: "edit-room", roomId: room.id })}><ha-icon icon="mdi:pencil"></ha-icon>Odayı düzenle</button>
           <button class="btn small" @click=${() => app.openDialog({ type: "add-entity", target: { kind: "room", roomId: room.id } })}><ha-icon icon="mdi:plus"></ha-icon>Cihaz ekle</button>` : nothing}
       </div>

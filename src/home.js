@@ -44,7 +44,7 @@ function runningDevices(hass, ids) {
     const st = stateObj(hass, e);
     if (!st || isUnavailable(st)) return false;
     const d = domainOf(e);
-    if (d === "media_player") return st.state === "playing";
+    if (d === "media_player") return ["playing", "on", "buffering"].includes(st.state);
     if (["fan", "climate", "vacuum", "humidifier"].includes(d)) return isActive(st) || (d === "humidifier" && st.state === "on");
     if (d === "switch") return st.state === "on" && !/chuangmi|camera|kamera/i.test(e) && (!/_p_\d+_\d+$/.test(e) || /_on_p_/.test(e));
     return false;
@@ -71,7 +71,7 @@ function roomTile(app, room, index, total) {
   const hum = room.humidity_sensor && stateObj(hass, room.humidity_sensor);
   const motion = room.motion_sensor && stateObj(hass, room.motion_sensor);
   const alarm = ids.some((e) => safetyKind(hass, e) && stateObj(hass, e) && stateObj(hass, e).state === "on");
-  const status = on.length ? `${on.length} ışık açık` : running.length ? `${running.length} cihaz çalışıyor` : "Her şey kapalı";
+  const status = on.length ? `${on.length} ışık açık` : running.length ? `${running.length} cihaz açık` : lights.length ? "Işıklar kapalı" : "Açık cihaz yok";
   const stop = (e) => e.stopPropagation();
   return html`<div class="room-tile ${on.length ? "lit" : running.length ? "busy" : ""} ${alarm ? "alert" : ""}" style="--glow:${roomGlow(hass, on)};--i:${index}" @click=${() => !app.editing && app.go("room", room.id)}>
     <div class="row between">

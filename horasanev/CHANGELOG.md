@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 1.5.2
+
+- Açık televizyon, oda kartında açık cihaz sayılır.
+
 ## 1.5.1
 
 - Home Assistant menüsü açıkken ana sayfa kartları dar alana sığar.

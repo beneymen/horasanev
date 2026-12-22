@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 1.5.1
+
+- Home Assistant menüsü açıkken ana sayfa kartları dar alana sığar.
+
 ## 1.5.0
 
 - Lamba parlaklığı kartın üstünden ayarlanır: kartı sağa sola kaydır ya da yüzde çubuğuna dokun. Perde, fan ve ses için de kartta çubuk var.

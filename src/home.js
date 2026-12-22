@@ -225,12 +225,12 @@ function todayCard(app) {
   const dayName = (d) => (d <= now || d.toDateString() === now.toDateString() ? "Bugün" : d.toDateString() === tomorrow ? "Yarın" : d.toLocaleDateString("tr-TR", { weekday: "short", day: "numeric", month: "short" }));
   const todo = app.config.calendar.todos.filter((t) => stateObj(app.hass, t) && Number(stateObj(app.hass, t).state) > 0).slice(0, 2);
   return html`<section class="today" @click=${() => app.go("calendar")}>
-    <div class="today-month">${now.toLocaleDateString("tr-TR", { month: "long", year: "numeric" })}</div>
+    <div class="today-cal"><div class="today-month">${now.toLocaleDateString("tr-TR", { month: "long", year: "numeric" })}</div>
     <div class="month-grid">
       ${["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"].map((d) => html`<small>${d}</small>`)}
       ${Array.from({ length: lead }, () => html`<span></span>`)}
       ${Array.from({ length: days }, (_, i) => html`<span class="${i + 1 === now.getDate() ? "now" : ""} ${i + 1 < now.getDate() ? "past" : ""}">${i + 1}${colors[i + 1] ? html`<i style="background:${colors[i + 1][0]}"></i>` : nothing}</span>`)}
-    </div>
+    </div></div>
     <div class="today-list">
       ${next.length ? next.map((ev) => html`<div class="today-ev" style="border-color:${ev._color}"><b class="ellipsis">${ev.summary}</b><small>${dayName(eventStart(ev))}${ev.start.dateTime ? ` ${hhmm(ev.start.dateTime)}` : ""}</small></div>`)
         : html`<div class="muted">${app.config.calendar.calendars.length ? "Yaklaşan etkinlik yok" : "Takvim seçilmedi"}</div>`}

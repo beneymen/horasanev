@@ -130,9 +130,9 @@ export const appStyles = css`
   .who button.in { border-color: var(--hev-ok); opacity: 1; }
   .who img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .narrow .who { display: none; }
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); margin-top: 4px; }
-  .narrow .hero { grid-template-columns: minmax(0, 1fr); }
-  .sky { position: relative; overflow: hidden; border-radius: 26px; min-height: 312px; color: #fff; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(180deg, #1f6fb5, #5fa3d3 75%, #8fbfdc); text-shadow: 0 1px 10px rgba(0,20,50,.45); }
+  .hero { display: flex; flex-wrap: wrap; gap: var(--gap); margin-top: 4px; }
+  .narrow .hero { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .sky { flex: 4 1 520px; min-width: 0; position: relative; overflow: hidden; border-radius: 26px; min-height: 312px; color: #fff; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(180deg, #1f6fb5, #5fa3d3 75%, #8fbfdc); text-shadow: 0 1px 10px rgba(0,20,50,.45); }
   .sky.dark { background: linear-gradient(180deg, #070b1f, #16224a 65%, #2c3a6b); }
   .sky.dusk { background: linear-gradient(180deg, #2a2a5e, #8a4a78 55%, #d9805a); }
   .sky.day.wx-cloud, .sky.day.wx-wind { background: linear-gradient(180deg, #3f6f98, #7798b2); }
@@ -178,12 +178,12 @@ export const appStyles = css`
   .narrow .sky-now b { font-size: 38px; }
   .narrow .sky-house { width: 190px; height: 112px; }
   .narrow .orb { width: 50px; height: 50px; margin: 30px 0 0 -25px; }
-  .narrow .month-grid { display: none; }
   .narrow .today { padding: 14px 16px; border-radius: 20px; }
-  .narrow .today-month { display: none; }
-  .narrow .today-list { margin: 0; padding: 0; border: 0; }
+  .narrow .today .today-list { padding: 0; border: 0; }
   .narrow .sky-foot { padding: 10px 16px 12px; gap: 14px; }
-  .today { background: var(--hev-surface); border: 1px solid var(--hev-line); border-radius: 26px; padding: 18px; cursor: pointer; display: flex; flex-direction: column; min-width: 0; }
+  .today { background: var(--hev-surface); border: 1px solid var(--hev-line); border-radius: 26px; padding: 18px; cursor: pointer; flex: 1 1 290px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px 24px; min-width: 0; }
+  .today-cal { flex: 1 1 240px; }
+  .narrow .today-cal { display: none; }
   .today-month { font-weight: 800; font-size: 17px; text-transform: capitalize; margin-bottom: 8px; }
   .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .month-grid small { color: var(--hev-muted); font-size: 11px; }
@@ -191,7 +191,7 @@ export const appStyles = css`
   .month-grid .past { opacity: .4; }
   .month-grid .now { background: var(--hev-accent); color: #14100a; border-radius: 9px; font-weight: 800; }
   .month-grid i { position: absolute; left: 50%; bottom: 1px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; }
-  .today-list { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hev-line); display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .today-list { flex: 1 1 240px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--hev-line); display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
   .today-ev { border-left: 3px solid; padding-left: 10px; display: flex; justify-content: space-between; gap: 10px; }
   .today-ev small { color: var(--hev-muted); white-space: nowrap; }
   .today-todo { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--hev-muted); font-size: 13px; }

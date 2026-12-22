@@ -15,6 +15,10 @@ Kayıtta "HorasanEv is ready" yazınca kurulum bitmiştir.
 
 - **Gerekince Home Assistant'ı yeniden başlat**: Açıkken eklenti, panel ilk kez kurulduğunda ya da güncellendiğinde Home Assistant'ı yeniden başlatır. Kapatırsan yeniden başlatmayı sen yaparsın.
 
+## Eski iPad'ler (iOS 9-14)
+
+Eski iPad'in tarayıcısı HorasanEv panelini açamaz. Bu iPad'lerde App Store'daki "HA Dashboard" uygulamasını kullan ve pano olarak **HorasanEv Eski iPad**'i seç ("HorasanEv Kiosk" bu uygulamada çalışmaz). Pano, HorasanEv'deki odalarından kendiliğinden oluşur; odaları HorasanEv'de düzenle. Panoyu elle değiştirirsen değişiklik sonraki güncellemede silinir. Diyafon, duyuru ve ekran koruyucu bu panoda yoktur.
+
 ## Güncelleme
 
 Eklenti güncellenince panel de güncellenir. Home Assistant bir kez yeniden başlar.
@@ -27,6 +31,6 @@ Eklenti güncellenince panel de güncellenir. Home Assistant bir kez yeniden ba�
 
 ## Ne yapar, neye dokunur?
 
-Eklenti yalnız `custom_components/horasanev` klasörünü yazar ve HorasanEv entegrasyonunu ekler. Cihazlarına, ayarlarına ve otomasyonlarına dokunmaz. Panel düzeni Home Assistant'ın kendi deposunda tutulur. İnternete bağlanmaz.
+Eklenti yalnız `custom_components/horasanev` klasörünü yazar ve HorasanEv entegrasyonunu ekler. Panel iki gizli pano oluşturur: "HorasanEv Kiosk" ve "HorasanEv Eski iPad". Cihazlarına, ayarlarına ve otomasyonlarına dokunmaz. Panel düzeni Home Assistant'ın kendi deposunda tutulur. İnternete bağlanmaz.
 
 HorasanEv bir ekran ve kumandadır; güvenlik ya da alarm ürünü değildir.

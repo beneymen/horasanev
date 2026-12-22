@@ -9,8 +9,8 @@ import { iconFor } from "./cards.js";
 const LAMP_NAME = /lamba|ışık|ışığ|avize|aplik|spot|\blamp\b/i;
 
 /** Lights of a room, plus switches that are named like a lamp. A switch that mirrors a light is skipped. */
-export function roomLights(hass, room) {
-  const ids = room.entities.filter((e) => !room.hidden.includes(e) && stateObj(hass, e) && stateObj(hass, e).state !== "unavailable");
+export function roomLights(hass, room, withUnavailable = false) {
+  const ids = room.entities.filter((e) => !(room.hidden || []).includes(e) && stateObj(hass, e) && (withUnavailable || stateObj(hass, e).state !== "unavailable"));
   const lights = ids.filter((e) => domainOf(e) === "light");
   const mirrored = new Set(lights.map((e) => e.split(".")[1]));
   const lamps = ids.filter((e) => domainOf(e) === "switch" && LAMP_NAME.test(entityName(hass, e)) && !mirrored.has(e.split(".")[1].replace(/_switch$/, "")));

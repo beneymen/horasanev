@@ -5,3 +5,4 @@ __pycache__/
 test/bundle.js
 .DS_Store
 .omc/
+test/legacy.out.mjs

@@ -9,6 +9,7 @@ import { supports,
 import {
   THEMES, defaultConfig, effective, inTimeRange, safetyKind, seasonalTheme, TABLET_KEY, OPENING_CLASSES,
 } from "./model.js";
+import { syncLegacyDashboard } from "./legacy.js";
 import { iconFor } from "./cards.js";
 import "./cards.js";
 import {
@@ -22,7 +23,7 @@ import {
 import { greeting, skyEffects } from "./home.js";
 import { TalkSession, talkButton, talkOverlay, playClip, playPending, unlockAudio } from "./talk.js";
 
-const VERSION = "1.7.1";
+const VERSION = "1.8.0";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -127,6 +128,7 @@ class HorasanEvPanel extends LitElement {
         this.view = { page: "wizard" };
       } else {
         this.config = cfg;
+        this._syncLegacy();
         this.view = this._pageFromKey(this.eff.start_page);
         this._loadSide();
       }
@@ -654,10 +656,15 @@ class HorasanEvPanel extends LitElement {
     this._saveOrigin = uid();
     try {
       await this.ws({ type: "horasanev/save", config: this.config, origin: this._saveOrigin });
+      this._syncLegacy();
     } catch (e) {
       this.toast(e.code === "unauthorized" ? "Paneli yalnız yöneticiler düzenleyebilir" : `Kaydedilemedi: ${e.message}`);
     }
     this._pendingSave = false;
+  }
+
+  _syncLegacy() {
+    syncLegacyDashboard(this.hass, this.config).catch((e) => console.warn("HorasanEv old iPad dashboard:", e));
   }
 
   patchConfig(patch) {

@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 1.8.0
+
+- Eski iPad'ler (iOS 9-14) için ayrı bir HorasanEv: "HA Dashboard" uygulamasında **HorasanEv Eski iPad** panosunu seç. Saat, hava, oda kartları, ışık parlaklığı, "hepsini kapat", oda sayfaları ve takvim bulunur.
+- Bu pano odalarından kendiliğinden oluşur ve HorasanEv'de odaları değiştirince güncellenir. Panoda elle yapılan değişiklikler korunmaz.
+
 ## 1.7.1
 
 - Hava kartındaki ve arka plandaki bulutlar gerçekçi oldu: parçalı havada ayrı beyaz bulutlar, kapalı ve yağmurlu havada gri bulut örtüsü, gece ay ışığında koyu bulutlar.

@@ -77,13 +77,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
         hass.data[DATA_STATIC] = True
 
+    module_url = f"{STATIC_URL}/horasanev-panel.js?v={await hass.async_add_executor_job(_frontend_version)}"
+    # Load the bundle on every page too, so the kiosk dashboard can use custom:horasanev-card.
+    if not hass.data.get(f"{DOMAIN}_extra_js"):
+        frontend.add_extra_js_url(hass, module_url)
+        hass.data[f"{DOMAIN}_extra_js"] = module_url
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_COMPONENT,
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
-        module_url=f"{STATIC_URL}/horasanev-panel.js?v={await hass.async_add_executor_job(_frontend_version)}",
+        module_url=module_url,
         embed_iframe=False,
         require_admin=False,
         config={"version": VERSION},

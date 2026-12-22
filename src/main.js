@@ -21,7 +21,7 @@ import {
 } from "./settings.js";
 import { TalkSession, talkButton, talkOverlay, playClip, playPending, unlockAudio } from "./talk.js";
 
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];
@@ -118,6 +118,7 @@ class HorasanEvPanel extends LitElement {
       this.tablet = tablet;
       localStorage.setItem(TABLET_KEY, tablet.id);
       this._subscribe();
+      ensureKioskDashboard(this.hass).catch((e) => console.warn("HorasanEv kiosk dashboard:", e));
       if (!cfg) {
         this.config = defaultConfig();
         this.view = { page: "wizard" };
@@ -1101,3 +1102,34 @@ class HorasanEvPanel extends LitElement {
 }
 
 customElements.define("horasanev-panel", HorasanEvPanel);
+
+// Lovelace card that shows the whole panel. The Companion app's kiosk mode only lists
+// dashboards, so HorasanEv also lives on a dashboard made of this one card.
+class HorasanEvCard extends HTMLElement {
+  setConfig() {}
+  set hass(hass) {
+    if (!this._panel) {
+      this.style.cssText = "display:block;height:100vh;height:100dvh";
+      this._panel = document.createElement("horasanev-panel");
+      this._panel.style.cssText = "display:block;height:100%";
+      this._panel.narrow = window.innerWidth < 870;
+      this.appendChild(this._panel);
+    }
+    this._panel.hass = hass;
+  }
+  getCardSize() {
+    return 12;
+  }
+}
+if (!customElements.get("horasanev-card")) customElements.define("horasanev-card", HorasanEvCard);
+
+const KIOSK_DASHBOARD = "horasanev-kiosk";
+
+// Create the kiosk dashboard once, from an admin's browser (the API needs an admin).
+export async function ensureKioskDashboard(hass) {
+  if (!hass || !hass.user || !hass.user.is_admin) return;
+  const list = await hass.callWS({ type: "lovelace/dashboards/list" });
+  if (list.some((d) => d.url_path === KIOSK_DASHBOARD)) return;
+  await hass.callWS({ type: "lovelace/dashboards/create", url_path: KIOSK_DASHBOARD, title: "HorasanEv Kiosk", icon: "mdi:home-heart", show_in_sidebar: false, require_admin: false, mode: "storage" });
+  await hass.callWS({ type: "lovelace/config/save", url_path: KIOSK_DASHBOARD, config: { views: [{ title: "HorasanEv", path: "ev", type: "panel", cards: [{ type: "custom:horasanev-card" }] }] } });
+}

@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 1.4.0
+
+- Home Assistant uygulamasının kiosk modunda HorasanEv seçilebilir: "HorasanEv Kiosk" panosu kendiliğinden oluşturulur.
+
 ## 1.3.0
 
 - Panel açıkken sesli mesaj bazen çalmıyor, yalnız bildirim geliyordu. Düzeldi: ses her dokunuşta açılır, engellenirse Web Audio ile çalınır.

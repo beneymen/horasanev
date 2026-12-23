@@ -5,7 +5,7 @@ import {
   parseDuration, pictureOf, relativeTime, stateObj,
 } from "./ha.js";
 import { MOTION_CLASSES, OPENING_CLASSES, conditionsPass, safetyKind } from "./model.js";
-import { iconFor } from "./cards.js";
+import { iconFor } from "./icons.js";
 import { homeView as homePage, lightButtons } from "./home.js";
 
 const tile = (app, id, card = {}, strip = "") =>

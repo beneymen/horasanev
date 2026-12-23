@@ -1,7 +1,7 @@
 """Constants for HorasanEv."""
 
 DOMAIN = "horasanev"
-VERSION = "1.9.2"
+VERSION = "1.10.0"
 
 PANEL_URL_PATH = "horasanev"
 PANEL_TITLE = "HorasanEv"

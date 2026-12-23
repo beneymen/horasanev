@@ -1,7 +1,7 @@
 // Floor plan editor (2D) and the 3D house view. Units are metres.
 import { LitElement, html, svg, nothing } from "lit";
 import { domainOf, entityName, formatState, isActive, stateObj, toggle, uid } from "./ha.js";
-import { iconFor } from "./cards.js";
+import { iconFor } from "./icons.js";
 
 const SCALE = 60; // px per metre in the editor
 const FURNITURE = [

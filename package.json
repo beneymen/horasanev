@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/main.js --bundle --format=esm --minify --target=es2019 --outfile=custom_components/horasanev/frontend/horasanev-panel.js && npm run build:ipad && sh scripts/sync-addon.sh",
-    "build:ipad": "esbuild src/ipad.js --bundle --format=iife --minify --target=safari12.1 --outfile=custom_components/horasanev/frontend/ipad.js",
+    "build:ipad": "node scripts/make-ipad-icons.mjs && esbuild src/ipad.js --bundle --format=iife --minify --target=safari12.1 --outfile=custom_components/horasanev/frontend/ipad.js",
     "watch": "esbuild src/main.js --bundle --format=esm --target=es2019 --sourcemap --watch --outfile=custom_components/horasanev/frontend/horasanev-panel.js"
   },
   "dependencies": {

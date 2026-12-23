@@ -20,6 +20,9 @@ export function entityName(hass, id, stripArea = "") {
   return name;
 }
 
+// Account calendars and lists are called "someone@example.com Work"; the address has no place on a wall.
+export const listName = (hass, id) => entityName(hass, id).replace(/^\S+@\S+\s+(?=\S)/, "");
+
 export function areaOf(hass, id) {
   const ent = hass.entities && hass.entities[id];
   if (!ent) return null;

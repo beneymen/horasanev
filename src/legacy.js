@@ -2,9 +2,9 @@
 // The "HA Dashboard" app draws dashboards natively and knows only the stock cards,
 // so this builds a plain dashboard from the panel's own rooms. Everything used here
 // is supported by app version 1.2.5, the last one those iPads can install.
-import { domainOf, entityName, stateObj } from "./ha.js";
+import { domainOf, entityName, listName, stateObj } from "./ha.js";
 import { roomLights } from "./home.js";
-import { MOTION_CLASSES, OPENING_CLASSES, safetyKind } from "./model.js";
+import { MOTION_CLASSES, OPENING_CLASSES, isOptionSwitch, safetyKind } from "./model.js";
 
 export const LEGACY_DASHBOARD = "horasanev-eski";
 const HOME = "ev";
@@ -31,13 +31,8 @@ const lightButtons = (lights, on, off) => (lights.length ? [button(on, "mdi:ligh
 
 const tile = (id, name, extra = {}) => ({ type: "tile", entity: id, name, ...width(6), ...whenReachable(id), ...extra });
 const heading = (text, icon) => ({ type: "heading", heading: text, icon });
-// Account calendars are called "someone@example.com Work"; the address has no place on a wall.
-const calendarName = (hass, id) => entityName(hass, id).replace(/^\S+@\S+\s+(?=\S)/, "");
 const section = (cards) => ({ type: "grid", cards });
 const viewPath = (room) => `oda-${room.id}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
-
-// Settings of a device, such as a camera's watermark, are no use on a wall.
-const isOptionSwitch = (id) => domainOf(id) === "switch" && /_p_\d+_\d+$/.test(id) && !/_on_p_/.test(id);
 
 const visibleIds = (hass, room) => room.entities.filter((id) => !(room.hidden || []).includes(id) && stateObj(hass, id) && !isOptionSwitch(id));
 
@@ -117,10 +112,10 @@ export function legacyDashboard(hass, cfg) {
   const calendars = cfg.calendar.calendars.filter((id) => stateObj(hass, id));
   const players = [...new Set(cfg.media.players)].filter((id) => stateObj(hass, id));
 
-  // Safari gives the microphone only to secure pages.
+  // The full panel with the intercom lives in Safari, which gives the microphone only to secure pages.
   const secureUrl = /^https:/.test((hass.config && hass.config.external_url) || "") ? hass.config.external_url.replace(/\/$/, "") : null;
   const shortcuts = [
-    ...(secureUrl ? [button("Diafon", "mdi:microphone", openUrl(`${secureUrl}/horasanev-ipad`))] : []),
+    ...(secureUrl ? [button("HorasanEv", "mdi:home-heart", openUrl(`${secureUrl}/horasanev-ipad`))] : []),
     ...(lights.length ? [button("Hepsini kapat", "mdi:lightbulb-off", switchAll(lights, false))] : []),
     ...(calendars.length ? [button("Takvim", "mdi:calendar", goTo("takvim"))] : []),
     ...others.map((room) => button(room.name, room.icon, goTo(viewPath(room)))),
@@ -151,7 +146,7 @@ export function legacyDashboard(hass, cfg) {
       sections: [
         section([buttons([button("Ana sayfa", "mdi:home", goTo(HOME))])]),
         ...calendars.map((id) => section([
-          heading(calendarName(hass, id), "mdi:calendar"),
+          heading(listName(hass, id), "mdi:calendar"),
           { type: "calendar", entities: [id], initial_view: "listWeek", ...width(12) },
         ])),
       ],

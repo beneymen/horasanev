@@ -10,7 +10,8 @@ import {
   THEMES, defaultConfig, effective, inTimeRange, safetyKind, seasonalTheme, TABLET_KEY, OPENING_CLASSES,
 } from "./model.js";
 import { syncLegacyDashboard } from "./legacy.js";
-import { iconFor } from "./cards.js";
+import "./cards.js";
+import { iconFor } from "./icons.js";
 import "./cards.js";
 import {
   homeView, roomView, securityView, vacuumView, mediaView, energyView, climateView, calendarView, kitchenView,
@@ -23,7 +24,7 @@ import {
 import { greeting, skyEffects } from "./home.js";
 import { TalkSession, talkButton, talkOverlay, playClip, playPending, unlockAudio } from "./talk.js";
 
-const VERSION = "1.9.2";
+const VERSION = "1.10.0";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];

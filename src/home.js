@@ -3,7 +3,7 @@ import { cloudImage } from "./clouds.js";
 import { html, svg, nothing } from "lit";
 import { callService, domainOf, duration, entityName, formatNumber, formatState, isActive, isUnavailable, pictureOf, stateObj } from "./ha.js";
 import { OPENING_CLASSES, safetyKind } from "./model.js";
-import { iconFor } from "./cards.js";
+import { iconFor } from "./icons.js";
 
 // ---------------------------------------------------------------- room lights
 const LAMP_NAME = /lamba|ışık|ışığ|avize|aplik|spot|\blamp\b/i;
@@ -40,7 +40,7 @@ export function lightButtons(app, room) {
 }
 
 // Devices worth showing as "running". Camera and purifier option switches are always on, so they do not count.
-function runningDevices(hass, ids) {
+export function runningDevices(hass, ids) {
   return ids.filter((e) => {
     const st = stateObj(hass, e);
     if (!st || isUnavailable(st)) return false;
@@ -52,7 +52,7 @@ function runningDevices(hass, ids) {
   });
 }
 
-function roomGlow(hass, on) {
+export function roomGlow(hass, on) {
   const colored = on.map((e) => stateObj(hass, e).attributes.rgb_color).find((c) => c && Math.max(...c) - Math.min(...c) > 40);
   return colored ? `rgb(${colored.join(",")})` : "#ffc766";
 }
@@ -108,7 +108,7 @@ export function greeting(h = new Date().getHours()) {
 }
 
 /** Sun times of today and how far the sun (or moon) is along its arc, 0 to 1. */
-function skyPosition(hass, now = Date.now()) {
+export function skyPosition(hass, now = Date.now()) {
   const sun = stateObj(hass, "sun.sun");
   let rise, set;
   if (sun && sun.attributes.next_rising && sun.attributes.next_setting) {
@@ -129,9 +129,9 @@ function skyPosition(hass, now = Date.now()) {
 }
 
 /** Moon age as a fraction of the cycle: 0 new, 0.5 full. */
-const moonPhase = (now = Date.now()) => (((now - Date.UTC(2000, 0, 6, 18, 14)) / 86400000 / 29.530588853) % 1 + 1) % 1;
+export const moonPhase = (now = Date.now()) => (((now - Date.UTC(2000, 0, 6, 18, 14)) / 86400000 / 29.530588853) % 1 + 1) % 1;
 
-function moonPath(phase) {
+export function moonPath(phase) {
   const r = 20;
   const k = Math.cos(phase * 2 * Math.PI) * r;
   const waxing = phase < 0.5;
@@ -162,7 +162,7 @@ export function skyEffects(app, wx, { count = 40 } = {}) {
 }
 
 // A small house whose windows light up with the real rooms.
-function houseScene(app, rooms) {
+export function houseScene(app, rooms) {
   const lit = rooms.slice(0, 6).map((r) => {
     const on = roomLights(app.hass, r).filter((e) => stateObj(app.hass, e).state === "on");
     return on.length ? roomGlow(app.hass, on) : null;

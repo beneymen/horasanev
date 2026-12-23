@@ -1,5 +1,12 @@
 # Değişiklikler
 
+## 1.10.0
+
+- Eski iPad'in Safari sayfası (`/horasanev-ipad`) artık HorasanEv panelinin kendisi: ev, odalar, güvenlik, medya, takvim ve listeler, mutfak zamanlayıcısı ve diafon tek sayfada. Panel açılır açılmaz kullanılır; diafon için "Diafonu aç"a bir kez dokunmak yeter.
+- Işık parlaklığı ve rengi, klima, perde, süpürge ve medya bu sayfadan ayarlanır. Kilitler yalnız kilitlenebilir, açılamaz.
+- Bu sayfada ekran koruyucu, kapı zili, duman, gaz ve su kaçağı uyarıları var.
+- HA Dashboard uygulamasındaki "Diafon" düğmesinin adı "HorasanEv" oldu; bu paneli açar.
+
 ## 1.9.2
 
 - Eski iPad panosu: takvim başlıklarından e-posta adresi kaldırıldı, dik ekranda tarih artık simgelerle çakışmıyor.

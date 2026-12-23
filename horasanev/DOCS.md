@@ -17,9 +17,13 @@ Kayıtta "HorasanEv is ready" yazınca kurulum bitmiştir.
 
 ## Eski iPad'ler (iOS 9-14)
 
-Eski iPad'in tarayıcısı HorasanEv panelini açamaz. Bu iPad'lerde App Store'daki "HA Dashboard" uygulamasını kullan ve pano olarak **HorasanEv Eski iPad**'i seç ("HorasanEv Kiosk" bu uygulamada çalışmaz). Pano, HorasanEv'deki odalarından kendiliğinden oluşur; odaları HorasanEv'de düzenle. Panoyu elle değiştirirsen değişiklik sonraki güncellemede silinir. Duyuru ve ekran koruyucu bu panoda yoktur.
+**iOS 12 ve üstü:** Safari'de `https://<Home Assistant adresin>/horasanev-ipad` sayfasını aç ve giriş yap. Bu sayfa HorasanEv'in eski iPad'ler için yapılmış panelidir: ev, odalar, güvenlik, medya, takvim, mutfak ve diafon. Odaları tam panelde düzenle, bu sayfa aynı odaları gösterir.
 
-**Diafon:** iPad'in Safari'sinde `https://<Home Assistant adresin>/horasanev-ipad` sayfasını aç, giriş yap, "Diafonu başlat"a dokun ve mikrofona izin ver. Büyük düğmeyi basılı tutup konuş. Mikrofon için adres HTTPS olmalıdır. Ses yalnız bu sayfa ekranda açıkken gelir: Ayarlar › Ekran ve Parlaklık › Otomatik Kilit'i "Asla" yap. Sayfayı ana ekrana ekleyip oradan açma; iOS 12 orada mikrofona izin vermez.
+- **Diafon:** "Diafonu aç"a dokun, mikrofona izin ver, sonra büyük düğmeyi basılı tutup konuş. Sayfa yeniden açılırsa bir kez daha dokun; Safari sesi dokunmadan açmaz. Adres HTTPS olmalıdır.
+- **Ekran açık kalsın:** Ses ve uyarılar yalnız sayfa ekrandayken gelir. Ayarlar › Ekran ve Parlaklık › Otomatik Kilit'i "Asla" yap.
+- **Ana ekrana ekleme:** iOS 12, ana ekrandan açılan sayfaya mikrofon izni vermez. Sayfayı Safari sekmesinde açık bırak.
+
+**Daha eski iPad'ler (iOS 9-11):** App Store'daki "HA Dashboard" uygulamasını kullan ve pano olarak **HorasanEv Eski iPad**'i seç ("HorasanEv Kiosk" bu uygulamada çalışmaz). Pano odalarından kendiliğinden oluşur; elle yaptığın değişiklik sonraki güncellemede silinir. Bu uygulamada diafon, duyuru ve ekran koruyucu yoktur.
 
 ## Güncelleme
 

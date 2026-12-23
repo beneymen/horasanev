@@ -22,6 +22,9 @@ export const SAFETY_CLASSES = new Set(["smoke", "gas", "carbon_monoxide", "moist
 export const OPENING_CLASSES = new Set(["door", "window", "garage_door", "opening"]);
 export const MOTION_CLASSES = new Set(["motion", "occupancy", "presence"]);
 
+// Settings of a device, such as a camera's watermark, are no use on a wall.
+export const isOptionSwitch = (id) => domainOf(id) === "switch" && /_p_\d+_\d+$/.test(id) && !/_on_p_/.test(id);
+
 const NAME_HINTS = {
   smoke: /duman|smoke/i,
   gas: /\bgaz\b|\bgas\b|lpg|dogalgaz|doğalgaz/i,

@@ -4,11 +4,30 @@ window.sent = [];
 localStorage.setItem("hassTokens", JSON.stringify({ refresh_token: "x", clientId: "c", hassUrl: location.origin }));
 const realFetch = window.fetch;
 window.fetch = (u, o) => (String(u) === "/auth/token" ? Promise.resolve(new Response(JSON.stringify({ access_token: "t" }))) : realFetch(u, o));
-const cfg = { setup_done: true, settings: { weather_entity: "weather.ev" }, rooms: [
-  { id: "a", name: "Salon", icon: "mdi:sofa", hidden: [], entities: ["light.tavan", "light.aplik"], temp_sensor: "sensor.isi" },
-  { id: "b", name: "Yatak odası", icon: "mdi:bed", hidden: [], entities: ["light.gece"] }, { id: "c", name: "Mutfak", icon: "mdi:silverware-fork-knife", hidden: [], entities: ["light.tezgah"] }] };
-const L = (n, s) => ({ s, a: { friendly_name: n } });
-const states = { "light.tavan": L("Salon Tavan", "on"), "light.aplik": L("Salon Aplik", "off"), "light.gece": L("Gece Lambası", "off"), "light.tezgah": L("Tezgah", "off"), "sensor.isi": L("Isı", "22.4"), "weather.ev": { s: "partlycloudy", a: { temperature: 9 } } };
+const room = (id, name, icon, entities, extra) => ({ id, name, icon, hidden: [], entities, ...extra });
+const cfg = { setup_done: true, home: { show_scenes: true, favorites: ["scene.film"] }, people: [], pages: [],
+  settings: { weather_entity: "weather.ev", sound: true, talk_speakers: true, screensaver: { enabled: true, timeout: 180, style: "clock" } },
+  security: { alarm: null, entities: ["binary_sensor.kapi", "binary_sensor.dolap", "binary_sensor.hareket"], cameras: [], locks: ["lock.kapi"] },
+  media: { players: ["media_player.tv", "media_player.uzak"], shortcuts: [] }, calendar: { calendars: ["calendar.ev"], todos: ["todo.alisveris"] },
+  rooms: [
+    room("a", "1. Kat", "mdi:sofa", ["media_player.tv", "binary_sensor.dolap", "sensor.isi", "climate.klima", "cover.perde", "vacuum.robot"], { temp_sensor: "sensor.isi", humidity_sensor: "sensor.nem" }),
+    room("b", "2. Kat", "mdi:stairs", ["fan.temizleyici", "switch.zhimi_123_p_2_1", "binary_sensor.kapi", "sensor.pm"], { temp_sensor: "sensor.isi", humidity_sensor: "sensor.nem" }),
+    room("c", "Benim Odam", "mdi:bed", ["light.tavan", "light.serit", "light.aplik", "switch.cayci", "scene.film"], { temp_sensor: "sensor.isi" }),
+    room("d", "Yatak odası", "mdi:bed-king", ["light.gece", "sensor.lux"], {}),
+    room("e", "Diğer", "mdi:home-outline", ["media_player.uzak"], {})] };
+const L = (n, s, a = {}) => ({ s, a: { friendly_name: n, ...a } });
+const states = {
+  "light.tavan": L("Benim Odam Tavan", "on", { brightness: 180, supported_color_modes: ["color_temp"] }), "light.serit": L("Şerit LED", "on", { brightness: 255, supported_color_modes: ["rgb"], rgb_color: [40, 150, 255] }),
+  "light.aplik": L("Aplik", "off", { supported_color_modes: ["onoff"] }), "light.gece": L("Gece Lambası", "off", { supported_color_modes: ["brightness"] }),
+  "switch.cayci": L("Çaycı", "unavailable"), "switch.zhimi_123_p_2_1": L("Ayar", "on"), "fan.temizleyici": L("Hava temizleyici", "on"), "scene.film": L("Film gecesi", "2026"),
+  "climate.klima": L("Klima", "heat", { temperature: 21.5, current_temperature: 20.8, hvac_modes: ["off", "heat", "cool"] }), "cover.perde": L("Perde", "open", { current_position: 60 }), "vacuum.robot": L("Süpürge", "docked"),
+  "media_player.tv": L("Salon TV", "playing", { media_title: "Belgesel", media_artist: "TRT", volume_level: 0.4, supported_features: 384 }), "media_player.uzak": L("Hoparlör", "unavailable"),
+  "binary_sensor.kapi": L("Küçük oda kapısı", "on", { device_class: "door" }), "binary_sensor.dolap": L("Banyo dolabı", "off", { device_class: "opening" }), "binary_sensor.hareket": L("Hareket", "off", { device_class: "motion" }),
+  "lock.kapi": L("Dış kapı", "locked"), "sensor.isi": L("Sıcaklık", "24.9", { device_class: "temperature", unit_of_measurement: "°C" }), "sensor.nem": L("Nem", "47", { device_class: "humidity", unit_of_measurement: "%" }),
+  "sensor.pm": L("PM2.5", "22", { device_class: "pm25", unit_of_measurement: "µg/m³" }), "sensor.lux": L("Işık", "84", { device_class: "illuminance", unit_of_measurement: "lx" }),
+  "weather.ev": L("Ev", "partlycloudy", { temperature: 9 }), "calendar.ev": L("biri@example.com Ev", "off"), "todo.alisveris": L("Alışveriş", "2") };
+const day = (n, h) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(h, 0, 0, 0); return d; };
+const timers = { t1: { id: "t1", name: "Fırın", state: "active", end: new Date(Date.now() + 754000).toISOString(), duration: 900 }, t2: { id: "t2", name: "Çay", state: "idle" } };
 window.WebSocket = class {
   constructor() { this.readyState = 1; window.ws = this; setTimeout(() => this.emit({ type: "auth_required" })); }
   emit(m) { this.onmessage({ data: JSON.stringify(m) }); }
@@ -18,11 +37,14 @@ window.WebSocket = class {
     const ok = (result) => setTimeout(() => this.emit({ id: m.id, type: "result", success: true, result }));
     if (m.type === "auth") return this.emit({ type: "auth_ok" });
     if (m.type === "ping") return this.emit({ id: m.id, type: "pong" });
-    if (m.type === "horasanev/get") return ok({ config: cfg, tablets: { me: { id: "me", name: "Eski iPad" }, t2: { id: "t2", name: "Eymen iPad 7" } } });
+    if (m.type === "horasanev/get") return ok({ version: "test", timers, config: cfg, tablets: { me: { id: "me", name: "Eski iPad" }, t2: { id: "t2", name: "Eymen iPad 7" } } });
     if (m.type === "horasanev/tablet/register") return ok({ id: "me", name: "Tablet 3" });
     if (m.type === "get_config") return ok({ external_url: "https://ev.example" });
     if (m.type === "horasanev/subscribe") this.pushId = m.id;
     if (m.type === "subscribe_entities") setTimeout(() => this.emit({ id: m.id, type: "event", event: { a: states } }), 5);
+    if (m.type === "weather/subscribe_forecast") setTimeout(() => this.emit({ id: m.id, type: "event", event: { forecast: ["cloudy", "rainy", "sunny", "snowy", "fog"].map((condition, i) => ({ condition, datetime: day(i, 12).toISOString(), temperature: 9 - i, templow: 2 - i })) } }), 5);
+    if (m.type === "todo/item/list") return ok({ items: [{ uid: "1", summary: "Süt", status: "needs_action" }, { uid: "2", summary: "Ekmek", status: "completed" }] });
+    if (m.type === "call_service" && m.service === "get_events") return ok({ response: { "calendar.ev": { events: [{ summary: "Diş hekimi randevusu", start: day(1, 14).toISOString(), end: day(1, 15).toISOString() }, { summary: "Doğum günü", start: day(3, 12).toISOString().slice(0, 10), end: day(4, 12).toISOString().slice(0, 10) }] } } });
     ok(m.type === "horasanev/talk" ? { ok: true, failed: [] } : null);
   }
 };

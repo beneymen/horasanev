@@ -23,7 +23,7 @@ import {
 import { greeting, skyEffects } from "./home.js";
 import { TalkSession, talkButton, talkOverlay, playClip, playPending, unlockAudio } from "./talk.js";
 
-const VERSION = "1.9.0";
+const VERSION = "1.9.1";
 
 class HorasanEvPanel extends LitElement {
   static styles = [base, appStyles];

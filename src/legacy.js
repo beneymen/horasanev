@@ -20,6 +20,13 @@ const switchAll = (ids, on) => ({ action: "perform-action", perform_action: `hom
 const openUrl = (url) => ({ action: "url", url_path: url });
 const button = (name, icon, tap_action) => ({ type: "button", entity: "sun.sun", name, icon, show_state: false, tap_action, hold_action: { action: "none" } });
 const buttons = (cards) => ({ type: "horizontal-stack", cards, ...width(12) });
+// Four buttons in one row are too narrow for their names when the iPad stands upright.
+function buttonRows(cards) {
+  const perRow = cards.length === 4 ? 2 : 3;
+  const rows = [];
+  for (let i = 0; i < cards.length; i += perRow) rows.push(buttons(cards.slice(i, i + perRow)));
+  return rows;
+}
 const lightButtons = (lights, on, off) => (lights.length ? [button(on, "mdi:lightbulb-on", switchAll(lights, true)), button(off, "mdi:lightbulb-off", switchAll(lights, false))] : []);
 
 const tile = (id, name, extra = {}) => ({ type: "tile", entity: id, name, ...width(6), ...whenReachable(id), ...extra });
@@ -119,7 +126,7 @@ export function legacyDashboard(hass, cfg) {
   const overview = [
     // The app draws this card itself; it need not be installed in Home Assistant.
     ...(weather && stateObj(hass, weather) ? [{ type: "custom:clock-weather-card", entity: weather, forecast_rows: 3, time_format: 24, date_pattern: "d MMMM EEEE", locale: "tr", ...width(12) }] : []),
-    ...(shortcuts.length ? [buttons(shortcuts)] : []),
+    ...buttonRows(shortcuts),
     ...players.map((id) => ({ type: "media-control", entity: id, name: entityName(hass, id), ...width(12), visibility: [{ condition: "state", entity: id, state: ["playing", "paused"] }] })),
   ];
 
@@ -137,11 +144,15 @@ export function legacyDashboard(hass, cfg) {
       path: "takvim",
       icon: "mdi:calendar",
       type: "sections",
-      max_columns: 1,
-      sections: [section([
-        buttons([button("Ana sayfa", "mdi:home", goTo(HOME))]),
-        { type: "calendar", entities: calendars, initial_view: "dayGridMonth", ...width(12) },
-      ])],
+      max_columns: 3,
+      // The app reads only the first calendar of a card and shows no name on it.
+      sections: [
+        section([buttons([button("Ana sayfa", "mdi:home", goTo(HOME))])]),
+        ...calendars.map((id) => section([
+          heading(entityName(hass, id), "mdi:calendar"),
+          { type: "calendar", entities: [id], initial_view: "listWeek", ...width(12) },
+        ])),
+      ],
     });
   }
   return { title: "HorasanEv", views };

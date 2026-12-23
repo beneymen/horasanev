@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 1.9.1
+
+- Eski iPad panosu: takvim sayfasında her takvim kendi adıyla ve haftalık listeyle görünür. Önceden aynı ay görünümü adsız olarak tekrarlanıyordu.
+- Eski iPad panosu: ana sayfadaki kısayollar iki sıraya bölündü, "Hepsini kapat" yazısı artık kesilmiyor.
+
 ## 1.9.0
 
 - Eski iPad'lerde bas-konuş diafon: iPad'in Safari'sinde `https://<adresin>/horasanev-ipad` sayfasını aç. Konuşur, gelen sesleri çalar; saat, hava ve oda ışıkları da aynı sayfadadır.

@@ -100,11 +100,11 @@ test("saves only when something changed, and never while starting or for non-adm
 test("each calendar has its own named card, and shortcuts stay wide enough to read", () => {
   const { hass, cfg: two } = setup();
   hass.config.external_url = "https://ev.example";
-  const more = { ...hass, states: { ...hass.states, ...Object.fromEntries([state("calendar.is", "off")]) } };
+  const more = { ...hass, states: { ...hass.states, ...Object.fromEntries([state("calendar.is", "off", { friendly_name: "biri@example.com İş" })]) } };
   two.calendar.calendars = ["calendar.ev", "calendar.is"];
   const { views } = legacyDashboard(more, two);
   const cards = views.find((v) => v.path === "takvim").sections.flatMap((s) => s.cards);
   assert.deepEqual(cards.filter((c) => c.type === "calendar").map((c) => c.entities), [["calendar.ev"], ["calendar.is"]]);
-  assert.equal(cards.filter((c) => c.type === "heading").length, 2);
+  assert.deepEqual(cards.filter((c) => c.type === "heading").map((c) => c.heading), ["calendar.ev", "İş"]);
   for (const view of views) for (const s of view.sections) for (const c of s.cards) if (c.type === "horizontal-stack") assert.ok(c.cards.length <= 3);
 });

@@ -31,6 +31,8 @@ const lightButtons = (lights, on, off) => (lights.length ? [button(on, "mdi:ligh
 
 const tile = (id, name, extra = {}) => ({ type: "tile", entity: id, name, ...width(6), ...whenReachable(id), ...extra });
 const heading = (text, icon) => ({ type: "heading", heading: text, icon });
+// Account calendars are called "someone@example.com Work"; the address has no place on a wall.
+const calendarName = (hass, id) => entityName(hass, id).replace(/^\S+@\S+\s+(?=\S)/, "");
 const section = (cards) => ({ type: "grid", cards });
 const viewPath = (room) => `oda-${room.id}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
 
@@ -144,12 +146,12 @@ export function legacyDashboard(hass, cfg) {
       path: "takvim",
       icon: "mdi:calendar",
       type: "sections",
-      max_columns: 3,
+      max_columns: 2, // in three columns the card's date runs into its icons
       // The app reads only the first calendar of a card and shows no name on it.
       sections: [
         section([buttons([button("Ana sayfa", "mdi:home", goTo(HOME))])]),
         ...calendars.map((id) => section([
-          heading(entityName(hass, id), "mdi:calendar"),
+          heading(calendarName(hass, id), "mdi:calendar"),
           { type: "calendar", entities: [id], initial_view: "listWeek", ...width(12) },
         ])),
       ],

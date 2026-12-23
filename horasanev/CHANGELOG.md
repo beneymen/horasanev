@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 1.9.2
+
+- Eski iPad panosu: takvim başlıklarından e-posta adresi kaldırıldı, dik ekranda tarih artık simgelerle çakışmıyor.
+
 ## 1.9.1
 
 - Eski iPad panosu: takvim sayfasında her takvim kendi adıyla ve haftalık listeyle görünür. Önceden aynı ay görünümü adsız olarak tekrarlanıyordu.
